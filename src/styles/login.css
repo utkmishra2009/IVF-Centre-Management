@@ -1,0 +1,311 @@
+/* Login — the spectrum bars of the logo become the IVF journey */
+.login {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(380px, 0.85fr);
+  min-height: 100dvh;
+  background: var(--c-bg);
+}
+.login__story {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(24px, 5vh, 56px);
+  padding: clamp(28px, 5vw, 64px);
+  min-width: 0;
+}
+.login__eyebrow {
+  font-size: var(--fs-13);
+  font-weight: 500;
+  color: var(--c-accent-700);
+  margin-bottom: 12px;
+}
+.login__headline h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 4.6vw, 4.2rem);
+  line-height: 1;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+  color: var(--c-text);
+}
+.login__headline h1 span {
+  background: var(--spectrum);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.login__lede {
+  margin-top: 18px;
+  max-width: 46ch;
+  color: var(--c-text-2);
+  font-size: var(--fs-16);
+}
+.journey-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
+  height: 230px;
+  max-width: 680px;
+}
+.journey-bars li {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  animation: bar-rise 640ms var(--ease-out) both;
+}
+.journey-bars__bar {
+  width: 100%;
+  max-width: 26px;
+  height: var(--h);
+  border-radius: 6px;
+  background: var(--c);
+}
+.journey-bars__label {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%) rotate(180deg);
+  writing-mode: vertical-rl;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #fff;
+  white-space: nowrap;
+  max-height: calc(var(--h) - 14px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@keyframes bar-rise {
+  from {
+    opacity: 0;
+    transform: scaleY(0.4);
+    transform-origin: bottom;
+  }
+}
+.login__fine {
+  margin-top: auto;
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+.login__panel {
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+  background: var(--neo-bg);
+  border-left: 1px solid var(--c-border);
+}
+.login__card {
+  width: min(430px, 100%);
+  display: grid;
+  gap: 18px;
+  padding: 30px;
+  border-radius: var(--r-xl);
+  background: var(--c-surface);
+  box-shadow: var(--sh-2);
+}
+.login__card-head {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.login__card-head h2 {
+  font-family: var(--font-display);
+  font-size: var(--fs-30);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.login__card-head .demo-tag {
+  border-color: var(--c-accent);
+  color: var(--c-accent-700);
+}
+.role-picker {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.role-picker legend {
+  font-size: var(--fs-13);
+  font-weight: 500;
+  margin-bottom: 10px;
+  padding: 0;
+}
+.role-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.role-chip {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 12px 4px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--neo-bg);
+  box-shadow: var(--neo-out-sm);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--c-text-2);
+  transition: box-shadow var(--t-med) var(--ease-out), color var(--t-fast) var(--ease-out), transform var(--t-fast) var(--ease-out);
+  min-width: 0;
+}
+.role-chip span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.role-chip svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.75;
+}
+.role-chip:hover {
+  color: var(--c-text);
+}
+.role-chip:active {
+  transform: scale(0.96);
+}
+.role-chip[aria-pressed='true'] {
+  box-shadow: var(--neo-in);
+  color: var(--c-accent-700);
+}
+.login__form {
+  display: grid;
+  gap: 14px;
+}
+.neo-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--c-border-strong);
+  background: var(--c-surface);
+  transition: box-shadow var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out);
+}
+.neo-input:focus-within {
+  border-color: var(--c-accent);
+  box-shadow: var(--sh-focus);
+}
+.neo-input > svg {
+  width: 17px;
+  height: 17px;
+  color: var(--c-text-3);
+  flex: none;
+}
+.neo-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 16px;
+}
+.neo-input__toggle {
+  border: 0;
+  background: none;
+  color: var(--c-text-3);
+  display: grid;
+  place-items: center;
+  padding: 4px;
+}
+.neo-input__toggle svg {
+  width: 17px;
+  height: 17px;
+}
+.login__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--c-accent-700);
+  font-size: var(--fs-13);
+}
+.link-btn:hover {
+  text-decoration: underline;
+}
+.login__submit {
+  height: 48px;
+  border-radius: 10px;
+}
+.login__creds {
+  display: flex;
+  gap: 10px;
+  font-size: var(--fs-12);
+  color: var(--c-text-2);
+  padding-top: 14px;
+  border-top: 1px solid var(--c-border);
+}
+.login__creds svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--c-accent);
+}
+.login__creds code,
+.dialog code {
+  font-family: var(--font-mono);
+  background: var(--c-surface-sunken);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+@media (max-width: 1023px) {
+  .login {
+    grid-template-columns: 1fr;
+  }
+  .login__story {
+    padding: 24px 20px 8px;
+    gap: 18px;
+  }
+  .login__headline h1 {
+    font-size: 2.2rem;
+  }
+  .journey-bars {
+    height: 120px;
+    gap: 5px;
+  }
+  .journey-bars__label,
+  .login__fine {
+    display: none;
+  }
+  .login__panel {
+    border-left: 0;
+    background: transparent;
+    padding: 8px 16px 32px;
+    place-items: start center;
+  }
+  .login__card {
+    padding: 22px 18px;
+  }
+}
+@media (max-width: 420px) {
+  .role-picker__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .role-chip {
+    grid-auto-flow: column;
+    justify-content: start;
+    padding: 10px 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .journey-bars li {
+    animation: none;
+  }
+}

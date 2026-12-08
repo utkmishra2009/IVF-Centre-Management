@@ -1,0 +1,50 @@
+{
+  "name": "sofscript-ivf-centre-management",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Sofscript IVF Centre Management \u2013 Phase 1 demonstration frontend",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "prebuild": "node scripts/check-project.mjs",
+    "build": "tsc -b && vite build",
+    "build:preview-single": "vite build --mode single --outDir dist-single",
+    "preview": "vite preview",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@fontsource/fira-mono": "^5.3.1",
+    "@fontsource/fira-sans": "^5.3.1",
+    "@fontsource/saira": "^5.3.1",
+    "@hookform/resolvers": "^5.2.2",
+    "dayjs": "^1.11.23",
+    "dexie": "^4.4.7",
+    "lucide-react": "^1.89.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.93.0",
+    "react-router-dom": "^7.18.7",
+    "recharts": "^3.11.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^27.0.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.2",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}

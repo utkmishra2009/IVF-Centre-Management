@@ -1,0 +1,143 @@
+/* ==========================================================================
+   SOFSCRIPT IVF — Design tokens
+   Identity: the "spectrum" of the Sofscript mark — eight bars running
+   coral → brick → rose → plum → aubergine → indigo → navy. The spectrum is the
+   brand thread (journey bars, progress, the header hairline); everyday UI is
+   calm ink on warm paper so clinical content stays the loudest thing.
+   Type: Saira (display — echoes the squared wordmark), Fira Sans (UI — echoes
+   "Systems & Services Ltd."), Fira Mono (identifiers).
+   ========================================================================== */
+:root {
+  /* Brand spectrum (sampled from the official logo) */
+  --sp-1: #de402e; /* coral */
+  --sp-2: #b6423f; /* brick */
+  --sp-3: #95404b; /* rose */
+  --sp-4: #793f55; /* plum */
+  --sp-5: #5f3c5d; /* aubergine */
+  --sp-6: #433965; /* indigo */
+  --sp-7: #373d76; /* slate indigo */
+  --sp-8: #1c376b; /* navy ("pt") */
+  --spectrum: linear-gradient(90deg, var(--sp-1) 0%, var(--sp-3) 30%, var(--sp-5) 58%, var(--sp-8) 100%);
+
+  /* Core */
+  --c-navy: #1c376b;
+  --c-navy-900: #10213f;
+  --c-navy-800: #152b55;
+  --c-navy-700: #244583;
+  --c-slate: #4a5468;
+
+  /* Accent = plum (selection, focus, links). Coral is reserved for "now / today" and brand moments. */
+  --c-accent: #793f55;
+  --c-accent-600: #6a3649;
+  --c-accent-700: #5f2f41;
+  --c-accent-50: #f7eff2;
+  --c-accent-100: #ecd9e0;
+  --c-coral: #de402e;
+  --c-coral-50: #fdeeeb;
+
+  /* Surfaces — warm paper, white sheets */
+  --c-bg: #f6f5f2;
+  --c-surface: #ffffff;
+  --c-surface-2: #fbfaf8;
+  --c-surface-sunken: #efede8;
+  --c-border: #e6e3dc;
+  --c-border-strong: #d3cfc6;
+
+  /* Status (never reused for brand) */
+  --c-success: #1f8a5b;
+  --c-success-50: #e7f4ed;
+  --c-warning: #d9962b;
+  --c-warning-700: #8a5a0b;
+  --c-warning-50: #fbf2e2;
+  --c-danger: #c53030;
+  --c-danger-700: #a12424;
+  --c-danger-50: #fbeaea;
+  --c-info: #2f5fa7;
+  --c-info-50: #eaf0f9;
+  --c-violet: #5f3c5d;
+  --c-violet-50: #f2edf2;
+
+  /* Ink */
+  --c-text: #16181d;
+  --c-text-2: #4f5562;
+  --c-text-3: #737986;
+  --c-text-inverse: #ffffff;
+
+  /* Typography */
+  --font-display: 'Saira', 'Fira Sans', system-ui, sans-serif;
+  --font-sans: 'Fira Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Fira Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --fs-11: 0.6875rem;
+  --fs-12: 0.75rem;
+  --fs-13: 0.8125rem;
+  --fs-14: 0.875rem;
+  --fs-15: 0.9375rem;
+  --fs-16: 1rem;
+  --fs-18: 1.125rem;
+  --fs-20: 1.25rem;
+  --fs-24: 1.5rem;
+  --fs-30: 1.875rem;
+  --fs-40: 2.5rem;
+
+  /* Spacing (4px grid) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+
+  /* Radius */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 20px;
+
+  /* Depth — restrained */
+  --sh-1: 0 1px 0 rgba(22, 24, 29, 0.04);
+  --sh-2: 0 1px 2px rgba(22, 24, 29, 0.05), 0 6px 16px rgba(22, 24, 29, 0.06);
+  --sh-3: 0 8px 24px rgba(22, 24, 29, 0.1), 0 24px 60px rgba(22, 24, 29, 0.14);
+  --sh-focus: 0 0 0 3px rgba(121, 63, 85, 0.22);
+
+  /* Neomorphism — login role picker only */
+  --neo-bg: #f0eee9;
+  --neo-out: 8px 8px 20px rgba(170, 160, 145, 0.35), -8px -8px 20px rgba(255, 255, 255, 0.95);
+  --neo-out-sm: 3px 3px 8px rgba(170, 160, 145, 0.35), -3px -3px 8px rgba(255, 255, 255, 0.95);
+  --neo-in: inset 2px 2px 6px rgba(170, 160, 145, 0.4), inset -2px -2px 6px rgba(255, 255, 255, 0.95);
+
+  /* Motion — critically damped; no overshoot on chrome */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.8, 0, 0.8, 0.2);
+  --t-fast: 120ms;
+  --t-med: 220ms;
+  --t-slow: 320ms;
+
+  /* Layout */
+  --sidebar-w: 252px;
+  --sidebar-w-collapsed: 72px;
+  --topbar-h: 60px;
+  --tabbar-h: 64px;
+  --content-max: 1360px;
+  --z-sticky: 20;
+  --z-topbar: 40;
+  --z-tabbar: 45;
+  --z-sidebar: 50;
+  --z-drawer: 80;
+  --z-dialog: 90;
+  --z-guide: 95;
+  --z-toast: 100;
+  --z-tooltip: 110;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-fast: 0ms;
+    --t-med: 80ms;
+    --t-slow: 120ms;
+  }
+}

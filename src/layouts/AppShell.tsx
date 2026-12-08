@@ -1,0 +1,455 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  Bell,
+  Building2,
+  Check,
+  ChevronDown,
+  CircleHelp,
+  Info,
+  LayoutGrid,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Search,
+  Settings,
+  UserRound,
+  Zap,
+} from 'lucide-react';
+import { AppIcon, MODULE_ICON } from '../config/moduleIcons';
+import type { Action } from '../config/permissions';
+import { NAV_BY_KEY, NAV_GROUPS, NAV_ITEMS } from '../config/navigation';
+import { useSession } from '../store/session';
+import { useUi } from '../store/ui';
+import { useToast } from '../store/toast';
+import { BrandLogo, BrandMark } from '../components/brand/BrandLogo';
+import { LearnPanel } from '../components/learn/LearnPanel';
+import { GlobalSearch } from './GlobalSearch';
+import { GuideOverlay } from '../modules/academy/engine/GuideOverlay';
+import { ROLES, ROLE_BY_ID, BRANCHES } from '../data/reference';
+import { useLive } from '../hooks/useLive';
+import { db } from '../data/db';
+import { fromNow } from '../utils/format';
+import type { RoleId } from '../types/entities';
+import type { ModuleKey } from '../config/permissions';
+
+function useOutside<T extends HTMLElement>(open: boolean, close: () => void) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && close();
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    document.addEventListener('mousedown', h);
+    document.addEventListener('keydown', k);
+    return () => {
+      document.removeEventListener('mousedown', h);
+      document.removeEventListener('keydown', k);
+    };
+  }, [open, close]);
+  return ref;
+}
+
+function Popover({ trigger, children, label }: { trigger: (open: boolean, toggle: () => void) => ReactNode; children: (close: () => void) => ReactNode; label: string }) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  const ref = useOutside<HTMLDivElement>(open, close);
+  return (
+    <div className="popover-anchor" ref={ref}>
+      {trigger(open, () => setOpen((o) => !o))}
+      {open && (
+        <div className="popover" role="menu" aria-label={label}>
+          {children(close)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- Sidebar (desktop) / navigation sheet (mobile) ---------------- */
+function Sidebar() {
+  const { role, user, prefs, setPrefs, access } = useSession();
+  const { mobileNavOpen, setMobileNavOpen } = useUi();
+  const items = NAV_ITEMS.filter((n) => access(n.key));
+  return (
+    <>
+      {mobileNavOpen && <div className="nav-scrim" onClick={() => setMobileNavOpen(false)} aria-hidden />}
+      <aside className={`sidebar ${mobileNavOpen ? 'is-open' : ''}`} aria-label="Main navigation">
+        <div className="sidebar__head">
+          <BrandLogo height={26} />
+          <span className="sidebar__mark">
+            <BrandMark size={30} />
+          </span>
+          <button
+            type="button"
+            className="sidebar-toggle hide-tablet"
+            onClick={() => setPrefs({ sidebarCollapsed: !prefs.sidebarCollapsed })}
+            aria-label={prefs.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={prefs.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {prefs.sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+          </button>
+        </div>
+        <nav className="sidebar__nav">
+          {NAV_GROUPS.map((g) => {
+            const groupItems = items.filter((i) => i.group === g);
+            if (!groupItems.length) return null;
+            return (
+              <div className="nav-group" key={g}>
+                <div className="nav-group__label">{g}</div>
+                {groupItems.map((item) => {
+                  return (
+                    <NavLink
+                      key={item.key}
+                      to={item.path}
+                      className={`nav-link ${item.key === 'academy' || item.key === 'demo' ? 'nav-link--feature' : ''}`}
+                      title={item.label}
+                      onClick={() => setMobileNavOpen(false)}
+                      data-tour={`nav-${item.key}`}
+                    >
+                      <AppIcon module={item.key} size="xs" />
+                      <span className="nav-link__label">{item.short}</span>
+                      {access(item.key) === 'view' && <span className="nav-link__lock">view</span>}
+                    </NavLink>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </nav>
+        <div className="sidebar__foot">
+          <div className="sidebar__user" title={`${user?.name} · ${ROLE_BY_ID[role].name}`}>
+            <span className="avatar">{user?.initials}</span>
+            <span>
+              <strong>{user?.name}</strong>
+              <span>{ROLE_BY_ID[role].name}</span>
+            </span>
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+/* ---------------- Top bar ---------------- */
+function RoleMenu() {
+  const { role, user, switchRole, logout, prefs, setPrefs } = useSession();
+  const toast = useToast();
+  const navigate = useNavigate();
+  if (!user) return null;
+  return (
+    <Popover
+      label="Account and demo role"
+      trigger={(open, toggle) => (
+        <button type="button" className="role-chip-btn" onClick={toggle} aria-haspopup="menu" aria-expanded={open} data-tour="role-switcher" aria-label={`${user.name}, ${ROLE_BY_ID[role].name}. Switch demo role`}>
+          <span className="avatar">{user.initials}</span>
+          <span className="role-chip-btn__text">
+            <strong>{user.name}</strong>
+            <span>{ROLE_BY_ID[role].short}</span>
+          </span>
+          <ChevronDown aria-hidden />
+        </button>
+      )}
+    >
+      {(close) => (
+        <>
+          <div className="popover__title">View the system as…</div>
+          {ROLES.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={r.id === role}
+              className="menu-item"
+              onClick={() => {
+                close();
+                if (r.id === role) return;
+                switchRole(r.id as RoleId);
+                toast.info(`Now viewing as ${r.name}`, 'Menus, worklists and permitted actions have changed.');
+                navigate('/dashboard');
+              }}
+            >
+              {r.id === role ? <Check aria-hidden /> : <UserRound aria-hidden />}
+              <span>
+                {r.name}
+                <span className="menu-item__sub">{r.description}</span>
+              </span>
+            </button>
+          ))}
+          <div className="menu-sep" />
+          <div className="popover__title">Centre</div>
+          {[{ id: 'ALL', name: 'All branches' }, ...BRANCHES].map((b) => (
+            <button key={b.id} type="button" role="menuitemradio" aria-checked={prefs.branchId === b.id} className="menu-item" onClick={() => setPrefs({ branchId: b.id })}>
+              <Building2 aria-hidden /> {b.name}
+            </button>
+          ))}
+          <div className="menu-sep" />
+          <button type="button" className="menu-item" onClick={() => (close(), navigate('/settings'))}>
+            <Settings aria-hidden /> Settings & about
+          </button>
+          <button
+            type="button"
+            className="menu-item"
+            onClick={() => {
+              close();
+              logout();
+              navigate('/login');
+            }}
+          >
+            <LogOut aria-hidden /> Sign out
+          </button>
+          <p className="subtle" style={{ display: 'flex', gap: 6, padding: '8px 10px', fontSize: 11.5 }}>
+            <Info size={13} style={{ flex: 'none', marginTop: 2 }} /> Role switching is a demonstration feature, not production security.
+          </p>
+        </>
+      )}
+    </Popover>
+  );
+}
+
+const SEV_COLOR = { info: 'var(--c-info)', warning: 'var(--c-warning)', danger: 'var(--c-danger)', success: 'var(--c-success)' };
+
+function Notifications() {
+  const { role } = useSession();
+  const navigate = useNavigate();
+  const items = useLive(() => db.notifications.orderBy('at').reverse().toArray(), []);
+  const mine = (items ?? []).filter((n) => n.roles.includes(role));
+  const unread = mine.filter((n) => !n.read).length;
+  return (
+    <Popover
+      label="Notifications"
+      trigger={(open, toggle) => (
+        <button type="button" className="icon-btn" onClick={toggle} aria-label={`Notifications, ${unread} unread`} aria-expanded={open}>
+          <Bell />
+          {unread > 0 && <span className="icon-btn__dot">{unread}</span>}
+        </button>
+      )}
+    >
+      {(close) => (
+        <>
+          <div className="popover__title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            Notifications
+            {unread > 0 && (
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => db.notifications.bulkPut(mine.map((n) => ({ ...n, read: true })))}>
+                Mark all read
+              </button>
+            )}
+          </div>
+          {mine.length === 0 && <div className="empty" style={{ padding: 24 }}>Nothing for your role right now.</div>}
+          {mine.map((n) => (
+            <button
+              key={n.id}
+              type="button"
+              className={`notif ${n.read ? 'is-read' : ''}`}
+              onClick={async () => {
+                await db.notifications.update(n.id, { read: true });
+                close();
+                navigate(n.link);
+              }}
+            >
+              <span className="notif__dot" style={{ background: SEV_COLOR[n.severity] }} aria-hidden />
+              <span>
+                <div className="notif__title">{n.title}</div>
+                <div className="notif__body">{n.body}</div>
+                <div className="notif__time">{fromNow(n.at)}</div>
+              </span>
+            </button>
+          ))}
+        </>
+      )}
+    </Popover>
+  );
+}
+
+/* ---------------- Quick actions: the 2–3 things this role does most, one tap away ---------------- */
+interface Quick {
+  label: string;
+  sub: string;
+  to: string;
+  module: ModuleKey;
+  action?: Action;
+}
+const QUICK: Record<RoleId, Quick[]> = {
+  admin: [
+    { label: 'Register a couple', sub: 'Both partners in one form', to: '/patients?register=1', module: 'patients', action: 'patient.register' },
+    { label: 'Verify signed consents', sub: 'Unblocks procedures', to: '/compliance?status=Signed', module: 'compliance', action: 'consent.verify' },
+    { label: 'Record a payment', sub: 'Open invoices with dues', to: '/billing?view=dues', module: 'billing', action: 'billing.payment' },
+  ],
+  specialist: [
+    { label: 'Review scans', sub: 'Document your decision', to: '/monitoring?review=Pending Review', module: 'monitoring', action: 'monitoring.review' },
+    { label: 'Verify signed consents', sub: 'Unblocks procedures', to: '/compliance?status=Signed', module: 'compliance', action: 'consent.verify' },
+    { label: 'Active cycles', sub: 'Where each couple stands', to: '/cycles?status=Active', module: 'cycles' },
+  ],
+  nurse: [
+    { label: 'Record today’s doses', sub: 'Given or missed, with a note', to: '/cycles?status=Active', module: 'cycles', action: 'medication.administer' },
+    { label: 'Check in arrivals', sub: 'Today’s appointments', to: '/appointments?view=today', module: 'appointments', action: 'appointment.arrive' },
+    { label: 'Verify signed consents', sub: 'Before any procedure', to: '/compliance?status=Signed', module: 'compliance', action: 'consent.verify' },
+  ],
+  embryologist: [
+    { label: 'Fertilisation check', sub: 'Oocytes awaiting Day 1', to: '/embryology?view=oocytes&result=Pending', module: 'embryology', action: 'lab.fertilisation' },
+    { label: 'Embryos in culture', sub: 'Record today’s observation', to: '/embryology?status=In Culture', module: 'embryology' },
+    { label: 'Cryostorage', sub: 'Tanks, canes, audit flags', to: '/cryostorage', module: 'cryostorage' },
+  ],
+  andrologist: [
+    { label: 'Samples to prepare', sub: 'Collected, not yet processed', to: '/andrology?status=Collected', module: 'andrology' },
+    { label: 'Find a couple', sub: 'Search by name, ID or phone', to: '/patients', module: 'patients' },
+  ],
+  receptionist: [
+    { label: 'Register a couple', sub: 'Both partners in one form', to: '/patients?register=1', module: 'patients', action: 'patient.register' },
+    { label: 'Check in arrivals', sub: 'Today’s appointments', to: '/appointments?view=today', module: 'appointments', action: 'appointment.arrive' },
+    { label: 'Call back missed visits', sub: 'Overdue and no-shows', to: '/appointments?view=overdue', module: 'appointments' },
+  ],
+  billing: [
+    { label: 'Record a payment', sub: 'Open invoices with dues', to: '/billing?view=dues', module: 'billing', action: 'billing.payment' },
+    { label: 'Today’s receipts', sub: 'Payments and refunds', to: '/billing?view=payments', module: 'billing' },
+  ],
+  manager: [
+    { label: 'Reports', sub: 'Clinical, lab and financial', to: '/reports', module: 'reports' },
+    { label: 'Active cycles', sub: 'Pipeline by stage', to: '/cycles?status=Active', module: 'cycles' },
+  ],
+};
+
+function QuickActions() {
+  const { role, can, access } = useSession();
+  const navigate = useNavigate();
+  const items = QUICK[role].filter((q) => access(q.module) && (!q.action || can(q.action)));
+  return (
+    <Popover
+      label="Quick actions"
+      trigger={(open, toggle) => (
+        <button type="button" className={`quick-btn ${open ? 'is-open' : ''}`} onClick={toggle} aria-haspopup="menu" aria-expanded={open} data-tour="quick-actions">
+          <Plus aria-hidden />
+          <span className="hide-mobile">New</span>
+        </button>
+      )}
+    >
+      {(close) => (
+        <div className="quick-menu">
+          <div className="popover__title"><Zap size={13} aria-hidden /> Quick actions for your role</div>
+          {items.map((q) => (
+            <button key={q.label} type="button" className="quick-item" role="menuitem" onClick={() => (close(), navigate(q.to))}>
+              <AppIcon module={q.module} size="sm" />
+              <span>
+                <strong>{q.label}</strong>
+                <span>{q.sub}</span>
+              </span>
+            </button>
+          ))}
+          <div className="menu-sep" />
+          <button type="button" className="quick-item quick-item--tour" role="menuitem" onClick={() => (close(), navigate('/academy?section=experience'))}>
+            <AppIcon module="academy" size="sm" />
+            <span>
+              <strong>Take a guided tour</strong>
+              <span>The app walks you through it</span>
+            </span>
+          </button>
+        </div>
+      )}
+    </Popover>
+  );
+}
+
+function Topbar() {
+  const { setSearchOpen, openLearn } = useUi();
+  const location = useLocation();
+  const moduleKey = (location.pathname.split('/')[1] || 'dashboard') as ModuleKey;
+  const nav = NAV_BY_KEY[moduleKey];
+  return (
+    <header className="topbar no-print">
+      <div className="topbar__mobile-brand">
+        {nav ? <AppIcon module={nav.key} size="sm" /> : <BrandMark size={28} />}
+        <strong>{nav?.short ?? 'Sofscript'}</strong>
+      </div>
+      <button type="button" className="topbar__search" onClick={() => setSearchOpen(true)} aria-label="Search patients, couples, cycles" data-tour="global-search">
+        <Search aria-hidden />
+        <span>Search a couple, patient or ID</span>
+        <kbd className="kbd">Ctrl K</kbd>
+      </button>
+      <span className="topbar__spacer" />
+      <div className="topbar__group">
+        <QuickActions />
+        <span className="demo-pill hide-mobile" title="Demonstration environment — every record is fictional">
+          DEMO
+        </span>
+        <button type="button" className="icon-btn" onClick={() => openLearn(moduleKey)} aria-label="Learn about this module" title="Learn about this module">
+          <CircleHelp />
+        </button>
+        <Notifications />
+        <RoleMenu />
+      </div>
+    </header>
+  );
+}
+
+/* ---------------- Bottom tab bar (mobile / tablet) ---------------- */
+const TAB_PRIORITY: Record<RoleId, ModuleKey[]> = {
+  admin: ['patients', 'cycles'],
+  specialist: ['patients', 'cycles'],
+  nurse: ['appointments', 'cycles'],
+  embryologist: ['embryology', 'cryostorage'],
+  andrologist: ['andrology', 'patients'],
+  receptionist: ['patients', 'appointments'],
+  billing: ['billing', 'patients'],
+  manager: ['reports', 'cycles'],
+};
+
+const TAB_LABEL: Partial<Record<ModuleKey, string>> = { dashboard: 'Today', patients: 'Couples', appointments: 'Visits', cycles: 'Cycles', academy: 'Academy', embryology: 'Embryos', cryostorage: 'Cryo', andrology: 'Andrology', billing: 'Billing', reports: 'Reports' };
+
+function TabBar() {
+  const { role, access } = useSession();
+  const { setMobileNavOpen, mobileNavOpen } = useUi();
+  const keys: ModuleKey[] = ['dashboard', ...TAB_PRIORITY[role].filter((k) => access(k)), 'academy'];
+  return (
+    <nav className="tabbar no-print" aria-label="Quick navigation">
+      {keys.map((k) => {
+        const n = NAV_BY_KEY[k];
+        const Icon = MODULE_ICON[k].icon;
+        return (
+          <NavLink key={k} to={n.path} onClick={() => setMobileNavOpen(false)} style={{ ['--tile' as string]: MODULE_ICON[k].tile === 'spectrum' ? 'var(--c-accent)' : MODULE_ICON[k].tile } as React.CSSProperties}>
+            <span className="tabbar__ico"><Icon aria-hidden strokeWidth={1.9} /></span>
+            <span>{TAB_LABEL[k] ?? n.short}</span>
+          </NavLink>
+        );
+      })}
+      <button type="button" onClick={() => setMobileNavOpen(!mobileNavOpen)} aria-expanded={mobileNavOpen} data-tour="nav-more">
+        <span className="tabbar__ico"><LayoutGrid aria-hidden /></span>
+        <span>Menu</span>
+      </button>
+    </nav>
+  );
+}
+
+/* ---------------- Shell ---------------- */
+export function AppShell() {
+  const { prefs } = useSession();
+  const { setSearchOpen, searchOpen } = useUi();
+
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const typing = /input|textarea|select/i.test((e.target as HTMLElement)?.tagName ?? '');
+      if ((e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing)) {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [setSearchOpen]);
+
+  return (
+    <div className={`shell ${prefs.sidebarCollapsed ? 'is-collapsed' : ''} ${prefs.demoMode ? 'is-demo' : ''}`}>
+      <div className="spectrum-ribbon" aria-hidden />
+      <Sidebar />
+      <div className="shell__main">
+        <Topbar />
+        <main className="shell__content" id="main">
+          <Outlet />
+        </main>
+      </div>
+      <TabBar />
+      {searchOpen && <GlobalSearch />}
+      <LearnPanel />
+      <GuideOverlay />
+    </div>
+  );
+}
