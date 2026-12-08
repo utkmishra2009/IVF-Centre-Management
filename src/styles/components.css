@@ -797,6 +797,9 @@ button.kpi:active {
   place-items: center;
   padding: var(--s-4);
 }
+.dialog-wrap > .scrim {
+  z-index: 0; /* inside the dialog's own stacking context: below the dialog */
+}
 .dialog {
   position: relative;
   width: min(480px, 100%);

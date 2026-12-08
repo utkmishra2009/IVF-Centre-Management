@@ -115,6 +115,27 @@ Press **Ctrl/⌘ + K** (or `/`) to search by name, phone, Couple ID, Patient ID,
 
 ---
 
+## Master enhancement — where things are
+
+| Capability | Where in the app | Code |
+| --- | --- | --- |
+| HMIS search & couple linking (simulated) | Couples & patients → Register couple | `src/services/integrations/hmis.ts`, `src/modules/patients/PartnerSource.tsx` |
+| Couple 360° workspace & journey | Open any couple → workspace | `src/modules/patients/CoupleWorkspace.tsx`, `src/services/journey.ts` |
+| Consent documents & lifecycle | Workspace → Consents; Compliance → Template library | `src/data/consentTemplates.ts`, `src/services/consents.ts`, `src/modules/consents/` |
+| Workflow validations | Everywhere (hard stop / warning / info) | `src/services/operations.ts`, `src/services/config.ts` |
+| My Pending Tasks & smart alerts | Sidebar → My tasks; bell | `src/services/tasks.ts`, `src/modules/tasks/TasksPage.tsx` |
+| Configuration masters | Administration → Configuration | `src/modules/administration/ConfigPanel.tsx` |
+| Test Lab (264 executable scenarios) | Demo Centre → Test Lab (suite: Clinical & lab / Front office & billing) | `src/services/testing/engine.ts`, `library.ts`, `commerce.ts` |
+| Appointments (day / week / month / list, queue, check-in) | Appointments | `src/modules/appointments/`, `src/services/scheduling.ts` |
+| 6-step booking & walk-ins | Appointments → Book appointment / Walk-in (`/appointments/book`) | `src/modules/appointments/BookAppointmentPage.tsx` |
+| Billing dashboard, invoices, payments, advances, refunds, service catalogue | Billing | `src/modules/billing/`, `src/services/billing/service.ts`, `calc.ts` |
+| Packages (assign, compare, utilisation, milestones, extend / hold / close / cancel) | Billing → IVF packages | `src/modules/billing/Packages.tsx`, `src/services/billing/packages.ts` |
+| Treatment cost estimates (wizard, A4, real PDF, revise, convert) | Billing → Estimates (`/billing/estimates/new`, `/billing/estimates/:id`) | `src/modules/billing/Estimate*.tsx`, `src/services/billing/estimates.ts`, `pdf.ts` |
+| Appointment / billing configuration | Seeded defaults in `DEFAULT_CONFIG` (types, schedules, holidays, rules, taxes, limits) | `src/services/config.ts`, `src/data/billingMasters.ts` |
+| Integration simulator | Demo Centre → Integrations | `src/services/integrations/simulation.ts`, `systems.ts` |
+
+Replacing a simulated system: implement the same interface (e.g. `HmisAdapter`) against the real API and export it instead of the mock — screens and tests stay the same.
+
 ## Architecture
 
 ```

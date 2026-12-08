@@ -1,3 +1,4 @@
+import { loadConfig } from '../services/config';
 import { useEffect, useState } from 'react';
 import { initDatabase } from '../services/repository';
 import { SessionProvider } from '../store/session';
@@ -22,6 +23,7 @@ export function App() {
   const [error, setError] = useState<string>();
   useEffect(() => {
     initDatabase()
+      .then(() => loadConfig())
       .then(() => setReady(true))
       .catch((e: unknown) => setError(`This browser blocked IndexedDB storage (${e instanceof Error ? e.message : String(e)}). Use a normal browser window to run the demo.`));
   }, []);

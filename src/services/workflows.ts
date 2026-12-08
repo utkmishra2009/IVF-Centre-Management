@@ -8,7 +8,8 @@ import { db } from '../data/db';
 import { can, type Action } from '../config/permissions';
 import { getActor, nextId, writeAudit } from './repository';
 import { addDays, nowISO, todayIST } from '../utils/format';
-import type { Appointment, Consent, Couple, Embryo, FertilisationResult, Patient, Payment } from '../types/entities';
+import type { Appointment, Consent, Couple, Embryo, FertilisationResult, HmisPatient, Patient, Payment } from '../types/entities';
+import { hmis, linkProblems, type HmisMatch } from './integrations/hmis';
 
 export type ActionType =
   | 'couple.registered'
@@ -19,7 +20,11 @@ export type ActionType =
   | 'lab.disposition'
   | 'consent.verified'
   | 'consent.signed'
-  | 'payment.recorded';
+  | 'payment.recorded'
+  | 'appointment.booked'
+  | 'package.assigned'
+  | 'estimate.generated'
+  | 'refund.approved';
 
 export function emitAction(type: ActionType, id: string) {
   window.dispatchEvent(new CustomEvent('ivf:action', { detail: { type, id } }));
@@ -45,9 +50,14 @@ export interface PartnerInput {
   obstetricHistory?: string;
   reproductiveHistory?: string;
 }
+/** A partner is either an existing HMIS patient (linked by UHID) or a new registration. */
+export type PartnerRef =
+  | { source: 'hmis'; uhid: string; completion?: { dob?: string; phone?: string; bloodGroup?: Patient['bloodGroup'] }; history?: Partial<PartnerInput> }
+  | ({ source?: 'new' } & PartnerInput);
+
 export interface CoupleInput {
-  female: PartnerInput;
-  male: PartnerInput;
+  female: PartnerRef;
+  male: PartnerRef;
   address: string;
   city: string;
   marriageDate?: string;
@@ -60,7 +70,7 @@ export interface CoupleInput {
 
 const normPhone = (p: string) => p.replace(/\D/g, '').slice(-10);
 
-/** Returns existing patients that look like the same person (phone, or name + DOB). */
+/** Returns existing IVF patients that look like the same person (phone, or name + DOB). */
 export async function findDuplicates(p: Pick<PartnerInput, 'firstName' | 'lastName' | 'dob' | 'phone'>): Promise<Patient[]> {
   const all = await db.patients.toArray();
   return all.filter(
@@ -70,43 +80,92 @@ export async function findDuplicates(p: Pick<PartnerInput, 'firstName' | 'lastNa
   );
 }
 
+/** HMIS-side duplicate check before anything is written. */
+async function hmisLookalike(p: Pick<PartnerInput, 'firstName' | 'lastName' | 'dob' | 'phone'>) {
+  const all = await db.hmis.toArray();
+  return all.find(
+    (x) =>
+      (normPhone(x.mobile) && normPhone(x.mobile) === normPhone(p.phone) && x.firstName.toLowerCase() === p.firstName.trim().toLowerCase()) ||
+      (x.firstName.toLowerCase() === p.firstName.trim().toLowerCase() && x.lastName.toLowerCase() === p.lastName.trim().toLowerCase() && x.dob === p.dob),
+  );
+}
+
+/**
+ * Creates an IVF couple from two partners. Each partner is either linked from
+ * the HMIS master patient index (no duplicate patient is created) or
+ * registered new (HMIS issues a simulated UHID). Every rule is checked for
+ * BOTH partners before anything is written, so a failure never leaves half a
+ * couple behind.
+ */
 export async function registerCouple(input: CoupleInput): Promise<string> {
   requirePermission('patient.register');
-  for (const [label, p] of [['Female partner', input.female], ['Male partner', input.male]] as const) {
-    const d = await findDuplicates(p);
-    if (d.length) throw new Error(`${label} matches existing patient ${d[0].id} (${d[0].firstName} ${d[0].lastName}). Link the existing record instead of registering again.`);
+  const slots = [
+    ['Female partner', 'F', input.female],
+    ['Male partner', 'M', input.male],
+  ] as const;
+
+  if (input.female.source === 'hmis' && input.male.source === 'hmis' && input.female.uhid.trim().toUpperCase() === input.male.uhid.trim().toUpperCase())
+    throw new Error('The same patient was selected for both partners. Select two different people.');
+  // 1. Validate both partners
+  const resolved: { label: string; sex: 'F' | 'M'; hmisRec?: HmisMatch; ref: PartnerRef }[] = [];
+  for (const [label, sex, ref] of slots) {
+    if (ref.source === 'hmis') {
+      const rec = await hmis.get(ref.uhid);
+      const problems = linkProblems(rec, sex);
+      if (problems.length) throw new Error(`${label}: ${problems[0]}`);
+      const dob = rec.dob ?? ref.completion?.dob;
+      const phone = rec.mobile || ref.completion?.phone;
+      if (!dob || !phone) throw new Error(`${label}: HMIS record ${rec.uhid} has incomplete demographics (${[!dob && 'date of birth', !phone && 'mobile'].filter(Boolean).join(', ')} missing). Complete them before linking.`);
+      resolved.push({ label, sex, hmisRec: rec, ref });
+    } else {
+      const d = await findDuplicates(ref);
+      if (d.length) throw new Error(`${label} matches existing patient ${d[0].id} (${d[0].firstName} ${d[0].lastName}, ${d[0].uhid}). Link the existing record instead of registering again.`);
+      const h = await hmisLookalike(ref);
+      if (h) throw new Error(`${label} matches HMIS patient ${h.uhid} (${h.firstName} ${h.lastName}). Choose “Existing HMIS patient” and link that UHID — registering again would create a duplicate UHID.`);
+      resolved.push({ label, sex, ref });
+    }
   }
+  const [fr, mr] = resolved;
+  if (fr.hmisRec && mr.hmisRec && fr.hmisRec.uhid === mr.hmisRec.uhid) throw new Error('The same patient was selected for both partners. Select two different people.');
+
+  // 2. Complete HMIS demographics where needed, register new patients in HMIS
+  const toPatient = async (r: (typeof resolved)[number], id: string, coupleId: string, now: string): Promise<Patient> => {
+    if (r.hmisRec) {
+      const ref = r.ref as Extract<PartnerRef, { source: 'hmis' }>;
+      let h: HmisPatient = r.hmisRec;
+      if (!h.dob || !h.mobile || (!h.bloodGroup && ref.completion?.bloodGroup)) {
+        h = await hmis.updateDemographics(h.uhid, { dob: h.dob ?? ref.completion?.dob, mobile: h.mobile || ref.completion?.phone, bloodGroup: h.bloodGroup ?? ref.completion?.bloodGroup ?? null });
+      }
+      const hist = ref.history ?? {};
+      return {
+        id, uhid: h.uhid, coupleId, sex: r.sex, firstName: h.firstName, lastName: h.lastName, dob: h.dob!, phone: h.mobile, email: h.email,
+        address: h.address || input.address, city: h.city || input.city, bloodGroup: (h.bloodGroup ?? 'O+') as Patient['bloodGroup'], occupation: '',
+        medicalHistory: hist.medicalHistory || 'Not recorded', surgicalHistory: hist.surgicalHistory || 'Not recorded', allergyHistory: hist.allergyHistory || 'Not recorded',
+        menstrualHistory: r.sex === 'F' ? hist.menstrualHistory || 'Not recorded' : undefined,
+        obstetricHistory: r.sex === 'F' ? hist.obstetricHistory || 'G0 P0 L0 A0' : undefined,
+        reproductiveHistory: r.sex === 'M' ? hist.reproductiveHistory || 'Not recorded' : undefined,
+        hmisSource: 'Existing HMIS', createdAt: now, updatedAt: now,
+      };
+    }
+    const p = r.ref as PartnerInput;
+    const h = await hmis.register({ sex: r.sex, firstName: p.firstName, lastName: p.lastName, dob: p.dob, mobile: p.phone, email: p.email, address: input.address, city: input.city, bloodGroup: p.bloodGroup });
+    return {
+      id, uhid: h.uhid, coupleId, sex: r.sex, firstName: p.firstName.trim(), lastName: p.lastName.trim(), dob: p.dob, phone: p.phone.trim(), email: p.email?.trim() ?? '',
+      address: input.address, city: input.city, bloodGroup: p.bloodGroup, occupation: '',
+      medicalHistory: p.medicalHistory || 'Not recorded', surgicalHistory: p.surgicalHistory || 'Not recorded', allergyHistory: p.allergyHistory || 'Not recorded',
+      menstrualHistory: r.sex === 'F' ? p.menstrualHistory || 'Not recorded' : undefined,
+      obstetricHistory: r.sex === 'F' ? p.obstetricHistory || 'G0 P0 L0 A0' : undefined,
+      reproductiveHistory: r.sex === 'M' ? p.reproductiveHistory || 'Not recorded' : undefined,
+      hmisSource: 'New registration', createdAt: now, updatedAt: now,
+    };
+  };
+
   const coupleId = await nextId('CPL');
   const fId = await nextId('PAT', 6, { year: false });
   const mId = await nextId('PAT', 6, { year: false });
   const now = nowISO();
-  const mk = (id: string, sex: 'F' | 'M', p: PartnerInput): Patient => ({
-    id,
-    uhid: '',
-    coupleId,
-    sex,
-    firstName: p.firstName.trim(),
-    lastName: p.lastName.trim(),
-    dob: p.dob,
-    phone: p.phone.trim(),
-    email: p.email?.trim() ?? '',
-    address: input.address,
-    city: input.city,
-    bloodGroup: p.bloodGroup,
-    occupation: '',
-    medicalHistory: p.medicalHistory || 'Not recorded',
-    surgicalHistory: p.surgicalHistory || 'Not recorded',
-    allergyHistory: p.allergyHistory || 'Not recorded',
-    menstrualHistory: sex === 'F' ? p.menstrualHistory || 'Not recorded' : undefined,
-    obstetricHistory: sex === 'F' ? p.obstetricHistory || 'G0 P0 L0 A0' : undefined,
-    reproductiveHistory: sex === 'M' ? p.reproductiveHistory || 'Not recorded' : undefined,
-    createdAt: now,
-    updatedAt: now,
-  });
-  const female = mk(fId, 'F', input.female);
-  const male = mk(mId, 'M', input.male);
-  female.uhid = await nextId('UHID', 5);
-  male.uhid = await nextId('UHID', 5);
+  const female = await toPatient(fr, fId, coupleId, now);
+  const male = await toPatient(mr, mId, coupleId, now);
   const couple: Couple = {
     id: coupleId,
     femaleId: fId,
@@ -140,29 +199,41 @@ export async function registerCouple(input: CoupleInput): Promise<string> {
     verifiedById: null,
     verifiedOn: null,
     expiresOn: null,
+    version: 1,
+    stage: 'registration',
+    createdAt: now,
   };
   await db.transaction('rw', db.patients, db.couples, db.consents, async () => {
     await db.patients.bulkAdd([female, male]);
     await db.couples.add(couple);
     await db.consents.add(consent);
   });
-  await writeAudit('Couple', coupleId, 'Registered', `Couple ${coupleId} registered (${fId}, ${mId})`);
+  const how = (p: Patient) => `${p.uhid} (${p.hmisSource === 'Existing HMIS' ? 'linked from HMIS' : 'new HMIS registration'})`;
+  await writeAudit('Couple', coupleId, 'Registered', `Couple ${coupleId} created — female ${how(female)}, male ${how(male)}`, { newStatus: 'New' });
   emitAction('couple.registered', coupleId);
   return coupleId;
 }
 
 /* ---------- Appointments ---------- */
+/** Permitted status transitions (Scheduled = Booked, Arrived = Checked in). */
+export const APPOINTMENT_TRANSITIONS: Record<Appointment['status'], Appointment['status'][]> = {
+  Draft: ['Scheduled', 'Cancelled'],
+  Scheduled: ['Confirmed', 'Arrived', 'Waiting', 'Cancelled', 'No Show', 'Rescheduled'],
+  Confirmed: ['Arrived', 'Waiting', 'Cancelled', 'No Show', 'Rescheduled'],
+  Arrived: ['Waiting', 'In Consultation', 'Completed'],
+  Waiting: ['In Consultation', 'Completed'],
+  'In Consultation': ['Completed'],
+  'No Show': ['Rescheduled'],
+  Completed: [],
+  Rescheduled: [],
+  Cancelled: [],
+};
 export async function setAppointmentStatus(id: string, status: Appointment['status']): Promise<void> {
   requirePermission('appointment.arrive');
   const a = await db.appointments.get(id);
   if (!a) throw new Error('Appointment not found.');
-  const allowed: Record<string, Appointment['status'][]> = {
-    Scheduled: ['Arrived', 'No Show', 'Cancelled'],
-    Arrived: ['In Consultation', 'Completed'],
-    'In Consultation': ['Completed'],
-  };
-  if (!allowed[a.status]?.includes(status)) throw new Error(`An appointment that is ${a.status} cannot be marked ${status}.`);
-  await db.appointments.update(id, { status });
+  if (!APPOINTMENT_TRANSITIONS[a.status]?.includes(status)) throw new Error(`An appointment that is ${a.status} cannot be marked ${status}.`);
+  await db.appointments.update(id, { status, ...(status === 'Arrived' || status === 'Waiting' ? { checkedInAt: a.checkedInAt ?? nowISO() } : {}), ...(status === 'Completed' ? { completedAt: nowISO() } : {}), history: [...(a.history ?? []), { at: nowISO(), byUserId: getActor().userId, from: a.status, to: status }] });
   await writeAudit('Appointment', id, status, `${a.type} on ${a.date} marked ${status}`);
   emitAction('appointment.updated', id);
 }
@@ -202,6 +273,10 @@ export async function recordFertilisation(cycleId: string, results: Record<strin
   if (missing.length) throw new Error(`Record a result for every oocyte (${missing.length} missing).`);
   const cycle = await db.cycles.get(cycleId);
   if (!cycle) throw new Error('Cycle not found.');
+  if (cycle.status !== 'Active') throw new Error(`Cycle is ${cycle.status}; laboratory results cannot be recorded.`);
+  if (cycle.type === 'ICSI' && !pending.some((o) => o.maturity === 'MII')) throw new Error('No mature (MII) oocytes are available — ICSI cannot be performed. Record the outcome and discuss with the couple.');
+  const notMature = pending.filter((o) => cycle.type === 'ICSI' && o.maturity !== 'MII' && results[o.id] === '2PN');
+  if (notMature.length) throw new Error(`${notMature.map((o) => o.id).join(', ')} ${notMature.length > 1 ? 'are' : 'is'} not mature (MII) and cannot show 2PN after ICSI — check the entry.`);
   const actor = getActor().userId;
   const existing = await db.embryos.where('cycleId').equals(cycleId).toArray();
   const created: Embryo[] = [];
@@ -261,10 +336,10 @@ export async function signConsent(consentId: string, signatories: string[], witn
   requirePermission('consent.record');
   if (!signatories.length || !witness.trim()) throw new Error('Signatories and a witness are required.');
   const c = await db.consents.get(consentId);
-  if (!c || c.status !== 'Pending') throw new Error('Only a pending consent can be signed.');
+  if (!c || !['Pending', 'Pending Signature'].includes(c.status)) throw new Error(c?.status === 'Draft' ? 'Submit the document for signature first.' : 'Only a consent awaiting signature can be signed.');
   const type = await db.consentTypes.get(c.consentTypeId);
   await db.consents.update(consentId, { status: 'Signed', signedOn: todayIST(), signatories, witnessName: witness.trim(), documentName: `${consentId}_signed_DEMO.pdf`, expiresOn: type?.validityMonths ? addDays(todayIST(), type.validityMonths * 30) : null });
-  await writeAudit('Consent', consentId, 'Signed', `Consent ${consentId} signed`);
+  await writeAudit('Consent', consentId, 'Signed', `Consent ${consentId} signed`, { prevStatus: c.status, newStatus: 'Signed' });
   emitAction('consent.signed', consentId);
 }
 
@@ -272,33 +347,19 @@ export async function verifyConsent(consentId: string): Promise<void> {
   requirePermission('consent.verify');
   const c = await db.consents.get(consentId);
   if (!c) throw new Error('Consent not found.');
-  if (c.status !== 'Signed') throw new Error(c.status === 'Pending' ? 'The consent must be signed before it can be verified.' : `Consent is already ${c.status}.`);
+  if (c.status === 'Signed' && c.expiresOn && c.expiresOn < todayIST()) throw new Error(`Consent expired on ${c.expiresOn}. A renewed consent is required.`);
+  if (c.status !== 'Signed') throw new Error(['Pending', 'Draft', 'Pending Signature'].includes(c.status) ? 'The consent must be signed before it can be verified.' : `Consent is already ${c.status}.`);
+  if (c.fields && !c.consultantSigned) throw new Error('Consultant countersignature missing — cannot verify.');
   await db.transaction('rw', db.consents, db.procedures, async () => {
     await db.consents.update(consentId, { status: 'Verified', verifiedById: getActor().userId, verifiedOn: todayIST() });
     if (c.procedureId) await db.procedures.update(c.procedureId, { consentVerified: true });
   });
-  await writeAudit('Consent', consentId, 'Verified', `Consent ${consentId} verified${c.procedureId ? `; procedure ${c.procedureId} unblocked` : ''}`);
+  await writeAudit('Consent', consentId, 'Verified', `Consent ${consentId} verified${c.procedureId ? `; procedure ${c.procedureId} unblocked` : ''}`, { prevStatus: 'Signed', newStatus: 'Verified' });
   emitAction('consent.verified', consentId);
 }
 
 /* ---------- Payments ---------- */
 export async function recordPayment(invoiceId: string, amount: number, mode: Payment['mode'], reference: string): Promise<string> {
-  requirePermission('billing.payment');
-  const inv = await db.invoices.get(invoiceId);
-  if (!inv) throw new Error('Invoice not found.');
-  if (inv.status === 'Cancelled') throw new Error('Cannot record a payment against a cancelled invoice.');
-  const net = inv.lines.reduce((a, l) => a + l.qty * l.rate, 0) - inv.discount;
-  const paid = (await db.payments.where('invoiceId').equals(invoiceId).toArray()).reduce((a, p) => a + p.amount, 0);
-  const due = net - paid;
-  if (!(amount > 0)) throw new Error('Enter an amount greater than zero.');
-  if (amount > due + 0.001) throw new Error(`Amount exceeds the outstanding balance (₹ ${due.toLocaleString('en-IN')}).`);
-  if (mode !== 'Cash' && reference.trim().length < 4) throw new Error('Enter the transaction reference.');
-  const id = await nextId('RCP');
-  await db.transaction('rw', db.payments, db.invoices, async () => {
-    await db.payments.add({ id, invoiceId, coupleId: inv.coupleId, date: todayIST(), amount, mode, reference: reference.trim() || 'CASH', receivedById: getActor().userId });
-    await db.invoices.update(invoiceId, { status: amount >= due - 0.001 ? 'Paid' : 'Partially Paid' });
-  });
-  await writeAudit('Payment', id, 'Recorded', `₹ ${amount} received against ${invoiceId} (${mode})`);
-  emitAction('payment.recorded', id);
-  return id;
+  const { collectPayment } = await import('./billing/service');
+  return collectPayment(invoiceId, amount, mode, reference);
 }

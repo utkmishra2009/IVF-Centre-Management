@@ -15,6 +15,8 @@ import './styles/login.css';
 import './styles/modules.css';
 import './styles/academy.css';
 import './styles/polish.css';
+import './styles/product.css';
+import './styles/commerce.css';
 import { App } from './app/App';
 
 createRoot(document.getElementById('root')!).render(

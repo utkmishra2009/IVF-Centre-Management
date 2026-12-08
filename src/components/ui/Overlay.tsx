@@ -167,11 +167,14 @@ export function Dialog({
   children,
   onClose,
   footer,
+  tour,
 }: {
   title: ReactNode;
   children: ReactNode;
   onClose: () => void;
   footer?: ReactNode;
+  /** data-tour key for guided demos (spotlights the whole dialog). */
+  tour?: string;
 }) {
   useEscape(onClose);
   const ref = useFocusOnOpen<HTMLDivElement>();
@@ -179,7 +182,7 @@ export function Dialog({
   return createPortal(
     <div className="dialog-wrap">
       <div className="scrim" onClick={onClose} aria-hidden />
-      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} ref={ref} style={{ zIndex: 1 }}>
+      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} ref={ref} style={{ zIndex: 1 }} data-tour={tour}>
         <div className="dialog__head">
           <h2 id={id}>{title}</h2>
         </div>

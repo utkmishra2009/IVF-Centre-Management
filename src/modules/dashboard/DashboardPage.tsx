@@ -9,6 +9,9 @@ import { useToast } from '../../store/toast';
 import { setAppointmentStatus, verifyConsent } from '../../services/workflows';
 import { haptic } from '../../utils/motion';
 import { useLive } from '../../hooks/useLive';
+import { db } from '../../data/db';
+import { loadPrefs } from '../../services/repository';
+import type { Couple } from '../../types/entities';
 import { useSession } from '../../store/session';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusBadge } from '../../components/ui/Badge';
@@ -258,6 +261,7 @@ export function DashboardPage() {
         </button>
       )}
 
+      <QuickCouples />
       {!data || !m ? (
         <div className="grid grid--2" style={{ marginTop: 16 }}>
           <Skeleton h={260} /><Skeleton h={260} />
@@ -267,8 +271,8 @@ export function DashboardPage() {
           <div className="grid grid--main-side dash-top">
             <section className="card dash-attention" data-tour="dash-attention">
               <div className="card__head">
-                <h2>Needs attention</h2>
-                <span className="badge">{items.length}</span>
+                <h2>Needs attention <span className="badge">{items.length}</span></h2>
+                <Link to="/tasks" className="btn btn--ghost btn--sm">All my tasks <ArrowRight aria-hidden /></Link>
               </div>
               {items.length === 0 ? (
                 <div className="empty empty--celebrate">
@@ -401,5 +405,28 @@ export function DashboardPage() {
         </>
       )}
     </>
+  );
+}
+
+/** Pinned and recently opened couples — one tap back into their workspace. */
+function QuickCouples() {
+  const prefs = loadPrefs();
+  const navigate = useNavigate();
+  const names = useLive(async () => {
+    const ids = Array.from(new Set([...(prefs.pinnedCouples ?? []), ...prefs.recent.filter((r) => r.type === 'couple').map((r) => r.id)])).slice(0, 8);
+    const cs = (await db.couples.bulkGet(ids)).filter(Boolean) as Couple[];
+    const ps = await db.patients.bulkGet(cs.flatMap((c) => [c.femaleId, c.maleId]));
+    return cs.map((c) => ({ c, f: ps.find((p) => p?.id === c.femaleId)?.firstName ?? '', m: ps.find((p) => p?.id === c.maleId)?.firstName ?? '', last: ps.find((p) => p?.id === c.femaleId)?.lastName ?? '', pinned: prefs.pinnedCouples?.includes(c.id) }));
+  }, []);
+  if (!names?.length) return null;
+  return (
+    <div className="quick-couples" aria-label="Pinned and recent couples">
+      <span className="quick-couples__label">Pinned &amp; recent</span>
+      {names.map(({ c, f, m, last, pinned }) => (
+        <button key={c.id} type="button" className="chip" onClick={() => navigate(`/patients/${c.id}`)}>
+          <CoupleAvatar id={c.id} female={f} male={m} size={20} /> {f} &amp; {m} {last}{pinned ? ' ★' : ''}
+        </button>
+      ))}
+    </div>
   );
 }

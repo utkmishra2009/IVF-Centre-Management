@@ -7,6 +7,7 @@ import {
   FlaskConical,
   GraduationCap,
   LayoutDashboard,
+  ListChecks,
   Microscope,
   Receipt,
   Route,
@@ -36,6 +37,7 @@ export const NAV_GROUPS = ['Overview', 'Patients', 'Treatment', 'Laboratory', 'O
 
 export const NAV_ITEMS: NavItem[] = [
   { key: 'dashboard', label: 'Dashboard', short: 'Today', path: '/dashboard', icon: LayoutDashboard, group: 'Overview', batch: 1 },
+  { key: 'tasks', label: 'My Pending Tasks', short: 'My tasks', path: '/tasks', icon: ListChecks, group: 'Overview', batch: 1 },
   { key: 'patients', label: 'Patient & Couple Management', short: 'Couples & patients', path: '/patients', icon: Users, group: 'Patients', batch: 2 },
   { key: 'appointments', label: 'Appointments', short: 'Appointments', path: '/appointments', icon: CalendarDays, group: 'Patients', batch: 2 },
   { key: 'clinical', label: 'Clinical Assessment', short: 'Clinical assessment', path: '/clinical', icon: Stethoscope, group: 'Patients', batch: 2 },

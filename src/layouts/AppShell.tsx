@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  ArrowRight,
   Bell,
   Building2,
   Check,
@@ -29,8 +30,7 @@ import { GlobalSearch } from './GlobalSearch';
 import { GuideOverlay } from '../modules/academy/engine/GuideOverlay';
 import { ROLES, ROLE_BY_ID, BRANCHES } from '../data/reference';
 import { useLive } from '../hooks/useLive';
-import { db } from '../data/db';
-import { fromNow } from '../utils/format';
+import { buildTasks, alertsFrom } from '../services/tasks';
 import type { RoleId } from '../types/entities';
 import type { ModuleKey } from '../config/permissions';
 
@@ -207,55 +207,62 @@ function RoleMenu() {
   );
 }
 
-const SEV_COLOR = { info: 'var(--c-info)', warning: 'var(--c-warning)', danger: 'var(--c-danger)', success: 'var(--c-success)' };
+const CAT_ORDER = ['Critical', 'Action required', 'Reminder', 'Informational'] as const;
+const CAT_CLASS: Record<string, string> = { Critical: 'crit', 'Action required': 'act', Reminder: 'rem', Informational: 'info' };
 
 function Notifications() {
   const { role } = useSession();
   const navigate = useNavigate();
-  const items = useLive(() => db.notifications.orderBy('at').reverse().toArray(), []);
-  const mine = (items ?? []).filter((n) => n.roles.includes(role));
-  const unread = mine.filter((n) => !n.read).length;
+  const tasks = useLive(() => buildTasks(), []);
+  const [seen, setSeen] = useState<string[]>(() => JSON.parse(sessionStorage.getItem('sofscript-alerts-seen') ?? '[]'));
+  const [cat, setCat] = useState<string>('all');
+  const alerts = tasks ? alertsFrom(tasks, role) : [];
+  const unseen = alerts.filter((a) => !seen.includes(a.id));
+  const crit = unseen.filter((a) => a.category === 'Critical').length;
+  const markSeen = (ids: string[]) => {
+    const next = Array.from(new Set([...seen, ...ids]));
+    setSeen(next);
+    sessionStorage.setItem('sofscript-alerts-seen', JSON.stringify(next));
+  };
+  const shown = alerts.filter((a) => cat === 'all' || a.category === cat);
   return (
     <Popover
-      label="Notifications"
+      label="Alerts"
       trigger={(open, toggle) => (
-        <button type="button" className="icon-btn" onClick={toggle} aria-label={`Notifications, ${unread} unread`} aria-expanded={open}>
+        <button type="button" className="icon-btn" onClick={toggle} aria-label={`Alerts, ${unseen.length} new${crit ? `, ${crit} critical` : ''}`} aria-expanded={open} data-tour="alerts">
           <Bell />
-          {unread > 0 && <span className="icon-btn__dot">{unread}</span>}
+          {unseen.length > 0 && <span className={`icon-btn__dot ${crit ? '' : 'is-calm'}`}>{unseen.length > 99 ? '99+' : unseen.length}</span>}
         </button>
       )}
     >
       {(close) => (
-        <>
+        <div className="alerts">
           <div className="popover__title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            Notifications
-            {unread > 0 && (
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => db.notifications.bulkPut(mine.map((n) => ({ ...n, read: true })))}>
-                Mark all read
-              </button>
-            )}
+            Alerts for your role
+            {unseen.length > 0 && <button type="button" className="btn btn--ghost btn--sm" onClick={() => markSeen(alerts.map((a) => a.id))}>Mark all seen</button>}
           </div>
-          {mine.length === 0 && <div className="empty" style={{ padding: 24 }}>Nothing for your role right now.</div>}
-          {mine.map((n) => (
-            <button
-              key={n.id}
-              type="button"
-              className={`notif ${n.read ? 'is-read' : ''}`}
-              onClick={async () => {
-                await db.notifications.update(n.id, { read: true });
-                close();
-                navigate(n.link);
-              }}
-            >
-              <span className="notif__dot" style={{ background: SEV_COLOR[n.severity] }} aria-hidden />
-              <span>
-                <div className="notif__title">{n.title}</div>
-                <div className="notif__body">{n.body}</div>
-                <div className="notif__time">{fromNow(n.at)}</div>
-              </span>
-            </button>
-          ))}
-        </>
+          <div className="alerts__cats" role="tablist">
+            {['all', ...CAT_ORDER].map((c) => {
+              const n = c === 'all' ? alerts.length : alerts.filter((a) => a.category === c).length;
+              return <button key={c} type="button" role="tab" aria-selected={cat === c} className={`alerts__cat ${c !== 'all' ? `is-${CAT_CLASS[c]}` : ''}`} onClick={() => setCat(c)}>{c === 'all' ? 'All' : c} <b>{n}</b></button>;
+            })}
+          </div>
+          {shown.length === 0 && <div className="empty" style={{ padding: 24 }}>Nothing here right now.</div>}
+          <div className="alerts__list">
+            {shown.slice(0, 40).map((a) => (
+              <button key={a.id} type="button" className={`notif ${seen.includes(a.id) ? 'is-read' : ''}`} onClick={() => { markSeen([a.id]); close(); navigate(a.to); }}>
+                <span className={`notif__cat is-${CAT_CLASS[a.category]}`} aria-label={a.category} />
+                <span>
+                  <div className="notif__title">{a.title}</div>
+                  <div className="notif__body">{a.detail}</div>
+                  <div className="notif__time">{a.category}{a.simulated ? ' · simulated integration' : ''}</div>
+                </span>
+              </button>
+            ))}
+          </div>
+          <button type="button" className="alerts__foot" onClick={() => (close(), navigate('/tasks'))}>Open My Pending Tasks <ArrowRight aria-hidden /></button>
+          <p className="subtle" style={{ padding: '6px 12px 10px', fontSize: 11 }}>Alerts are generated from demo records and are not clinical recommendations.</p>
+        </div>
       )}
     </Popover>
   );
@@ -423,6 +430,9 @@ function TabBar() {
 export function AppShell() {
   const { prefs } = useSession();
   const { setSearchOpen, searchOpen } = useUi();
+  const loc = useLocation();
+  // Navigating anywhere (incl. a guided demo moving on) closes the search palette.
+  useEffect(() => { setSearchOpen(false); }, [loc.pathname, loc.search, setSearchOpen]);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {

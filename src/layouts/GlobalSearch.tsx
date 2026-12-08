@@ -34,14 +34,15 @@ export function GlobalSearch() {
   const close = () => setSearchOpen(false);
 
   const data = useLive(async () => {
-    const [couples, patients, cycles, embryos, cryo] = await Promise.all([
+    const [couples, patients, cycles, embryos, cryo, appts] = await Promise.all([
       db.couples.toArray(),
       db.patients.toArray(),
       db.cycles.toArray(),
       db.embryos.toArray(),
       db.cryoItems.toArray(),
+      db.appointments.toArray(),
     ]);
-    return { couples, patients, cycles, embryos, cryo };
+    return { couples, patients, cycles, embryos, cryo, appts };
   }, []);
 
   useEffect(() => inputRef.current?.focus(), []);
@@ -83,7 +84,7 @@ export function GlobalSearch() {
           section: 'Couples & patients',
           title: label,
           sub: `${c.id} · ${f.id} / ${m.id} · ${c.status}`,
-          to: `/patients?couple=${c.id}`,
+          to: `/patients/${c.id}`,
           icon: Users,
           module: 'patients',
           recent: { type: 'couple', id: c.id, label },
@@ -96,6 +97,8 @@ export function GlobalSearch() {
         out.push({ id: c.id, section: 'Treatment cycles', title: c.id, sub: `${label} · ${c.status}`, to: `/cycles?cycle=${c.id}`, icon: Route, module: 'cycles', recent: { type: 'cycle', id: c.id, label: `${c.id} – ${label}` } });
       }
     }
+    for (const a of data.appts)
+      if (a.id.toLowerCase().includes(needle)) out.push({ id: a.id, section: 'Appointments', title: a.id, sub: `${a.type} · ${coupleName(a.coupleId)} · ${a.date} ${a.time} · ${a.status}`, to: `/appointments?q=${a.id}`, icon: Route, module: 'appointments' });
     for (const e of data.embryos)
       if (e.id.toLowerCase().includes(needle) || e.oocyteId.toLowerCase().includes(needle))
         out.push({ id: e.id, section: 'Embryos', title: e.id, sub: `${coupleName(e.coupleId)} · ${e.status}`, to: `/embryology?q=${e.id}`, icon: Microscope, module: 'embryology' });

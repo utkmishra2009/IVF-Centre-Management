@@ -2,7 +2,7 @@
    tinted tiles), page headers, search results and quick actions, so the same
    module always looks the same everywhere. */
 import type { ComponentType } from 'react';
-import { CalendarCheck, ChartColumn, GraduationCap, Presentation, Settings, Stethoscope, Syringe, UserCog } from 'lucide-react';
+import { CalendarCheck, ListChecks, ChartColumn, GraduationCap, Presentation, Settings, Stethoscope, Syringe, UserCog } from 'lucide-react';
 import { IconConsent, IconCouple, IconCryoTank, IconCycle, IconEmbryo, IconOvary, IconRupee, IconSperm, IconToday, type IconProps } from '../components/icons/IvfIcons';
 import type { ModuleKey } from './permissions';
 
@@ -10,6 +10,7 @@ export type AnyIcon = ComponentType<IconProps>;
 
 export const MODULE_ICON: Record<ModuleKey, { icon: AnyIcon; tile: string }> = {
   dashboard: { icon: IconToday, tile: '#de4a2f' },
+  tasks: { icon: ListChecks as AnyIcon, tile: '#c2412e' },
   patients: { icon: IconCouple, tile: '#b6424a' },
   appointments: { icon: CalendarCheck as AnyIcon, tile: '#d27d23' },
   clinical: { icon: Stethoscope as AnyIcon, tile: '#8c466a' },

@@ -1,3 +1,7 @@
+import { enrichBilling } from './billingSeed';
+import type { Estimate, PackageAssignment, PackageUtilisation, PaymentAllocation, Refund, ServiceItem } from '../types/entities';
+import { buildDocuments, buildHmis } from './hmisSeed';
+import type { DocumentRecord, HmisPatient } from '../types/entities';
 /* ==========================================================================
    Demo dataset generator — FICTIONAL DATA ONLY.
    Everything is generated relative to "today" (IST) so the demo always has
@@ -56,6 +60,8 @@ import {
   USERS,
 } from './reference';
 
+export const SEED_VERSION = '3';
+
 export interface Dataset {
   users: typeof USERS;
   branches: Branch[];
@@ -84,6 +90,14 @@ export interface Dataset {
   audit: AuditEvent[];
   notifications: AppNotification[];
   meta: { key: string; value: string }[];
+  hmis: HmisPatient[];
+  documents: DocumentRecord[];
+  services: ServiceItem[];
+  allocations: PaymentAllocation[];
+  refunds: Refund[];
+  packageAssignments: PackageAssignment[];
+  packageUtilisation: PackageUtilisation[];
+  estimates: Estimate[];
 }
 
 /* ---------- deterministic PRNG ---------- */
@@ -238,6 +252,14 @@ export function generateDataset(today: string, seed = 20261208): Dataset {
     audit: [],
     notifications: [],
     meta: [],
+    hmis: [],
+    documents: [],
+    services: [],
+    allocations: [],
+    refunds: [],
+    packageAssignments: [],
+    packageUtilisation: [],
+    estimates: [],
   };
 
   const audit = (at: string, userId: string, entity: string, entityId: string, action: string, summary: string) => {
@@ -1437,9 +1459,14 @@ export function generateDataset(today: string, seed = 20261208): Dataset {
   counters.CPL = out.couples.length;
   counters.PAT = 100 + out.patients.length;
   counters.UHID = out.patients.length;
+  out.patients.forEach((p) => (p.hmisSource = 'Existing HMIS'));
+  Object.assign(counters, enrichBilling(out, today).counters);
+  out.hmis = buildHmis(out.patients, today);
+  out.documents = buildDocuments(out).map((x, i) => ({ ...x, id: `DOC-${yy}-${pad(i + 1, 4)}` }));
+  counters.DOC = out.documents.length;
   out.meta.push(
     { key: 'seedDate', value: today },
-    { key: 'seedVersion', value: '1' },
+    { key: 'seedVersion', value: SEED_VERSION },
     { key: 'counters', value: JSON.stringify(counters) },
     { key: 'cycleKeys', value: JSON.stringify(cycleIdByKey) },
   );

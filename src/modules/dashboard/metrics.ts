@@ -1,3 +1,4 @@
+import { calcInvoice } from '../../services/billing/calc';
 /* ==========================================================================
    Dashboard metrics — computed from live records, never stored.
    Snapshot metrics (what is true today) respect doctor / branch / type.
@@ -50,6 +51,8 @@ export interface DashboardData {
   samples: SemenSample[];
   invoices: Invoice[];
   payments: Payment[];
+  allocations: import('../../types/entities').PaymentAllocation[];
+  refunds: import('../../types/entities').Refund[];
   tanks: CryoTank[];
   cryoItems: CryoItem[];
 }
@@ -75,6 +78,7 @@ export async function loadDashboard(f: DashboardFilters): Promise<DashboardData>
     db.cryoTanks.toArray(),
     db.cryoItems.toArray(),
   ]);
+  const [allocations, refunds] = await Promise.all([db.allocations.toArray(), db.refunds.toArray()]);
   const couples = couplesAll.filter((c) => (f.branchId === 'ALL' || c.branchId === f.branchId) && (!f.doctorId || c.consultantId === f.doctorId));
   const coupleIds = new Set(couples.map((c) => c.id));
   const cycles = cyclesAll.filter((c) => coupleIds.has(c.coupleId) && (!f.type || c.type === f.type) && (!f.doctorId || c.consultantId === f.doctorId));
@@ -97,13 +101,15 @@ export async function loadDashboard(f: DashboardFilters): Promise<DashboardData>
     samples: samples.filter((s) => coupleIds.has(s.coupleId) && (!f.type || (s.cycleId && cycleIds.has(s.cycleId)))),
     invoices: invoices.filter((i) => coupleIds.has(i.coupleId) && (!f.type || (i.cycleId && cycleIds.has(i.cycleId)))),
     payments: payments.filter((p) => coupleIds.has(p.coupleId)),
+    allocations: allocations.filter((a) => coupleIds.has(a.coupleId)),
+    refunds: refunds.filter((r) => coupleIds.has(r.coupleId)),
     tanks,
     cryoItems: cryoItems.filter((i) => coupleIds.has(i.coupleId)),
   };
 }
 
 export function invoiceNet(inv: Invoice): number {
-  return inv.lines.reduce((a, l) => a + l.qty * l.rate, 0) - inv.discount;
+  return calcInvoice(inv).grand;
 }
 
 export function computeMetrics(d: DashboardData) {
@@ -112,10 +118,9 @@ export function computeMetrics(d: DashboardData) {
   const activeCoupleIds = new Set(d.cycles.filter((c) => c.status === 'Active' || c.status === 'On Hold' || c.status === 'Planned').map((c) => c.coupleId));
   const scheduled = (types: Procedure['type'][]) => d.procedures.filter((p) => types.includes(p.type) && p.status === 'Scheduled' && p.date >= d.today);
   const completedOpu = d.procedures.filter((p) => p.type === 'OPU' && p.status === 'Completed' && inRange(p.date));
-  const paidByInvoice = new Map<string, number>();
-  d.payments.forEach((p) => paidByInvoice.set(p.invoiceId, (paidByInvoice.get(p.invoiceId) ?? 0) + p.amount));
-  const outstanding = d.invoices.filter((i) => i.status !== 'Cancelled').reduce((a, i) => a + Math.max(0, invoiceNet(i) - (paidByInvoice.get(i.id) ?? 0)), 0);
-  const collected = d.payments.filter((p) => inRange(p.date)).reduce((a, p) => a + p.amount, 0);
+  const by = <T extends { invoiceId: string | null }>(xs: T[], id: string) => xs.filter((x) => x.invoiceId === id);
+  const outstanding = d.invoices.filter((i) => i.status !== 'Cancelled' && i.status !== 'Draft').reduce((a, i) => a + calcInvoice(i, by(d.payments, i.id), by(d.allocations, i.id), by(d.refunds, i.id)).outstanding, 0);
+  const collected = d.payments.filter((p) => inRange(p.date)).reduce((a, p) => a + p.amount, 0) - d.refunds.filter((r) => r.status === 'Processed' && inRange((r.processedAt ?? '').slice(0, 10))).reduce((a, r) => a + r.amount, 0);
 
   const withBeta = d.cycles.filter((c) => c.outcome?.betaHcgResult === 'Positive' || c.outcome?.betaHcgResult === 'Negative');
   const betaPositive = withBeta.filter((c) => c.outcome?.betaHcgResult === 'Positive');
@@ -185,7 +190,7 @@ export function computeMetrics(d: DashboardData) {
       auditFlags: d.cryoItems.filter((i) => !!i.auditFlag),
       reviewPending: d.monitoring.filter((m) => m.reviewStatus === 'Pending Review'),
     },
-    finance: { outstanding, collected, partiallyPaid: d.invoices.filter((i) => i.status === 'Partially Paid' || i.status === 'Issued').length, refunds: d.payments.filter((p) => p.refund).length },
+    finance: { outstanding, collected, partiallyPaid: d.invoices.filter((i) => i.status === 'Partially Paid' || i.status === 'Issued').length, refunds: d.payments.filter((p) => p.refund).length + d.refunds.filter((r) => r.status === 'Processed').length },
   };
 }
 

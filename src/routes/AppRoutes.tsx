@@ -6,7 +6,10 @@ import { AppShell } from '../layouts/AppShell';
 import { LoginPage } from '../modules/auth/LoginPage';
 import { DashboardPage } from '../modules/dashboard/DashboardPage';
 import { PatientsPage } from '../modules/patients/PatientsPage';
+import { CoupleWorkspace } from '../modules/patients/CoupleWorkspace';
+import { TasksPage } from '../modules/tasks/TasksPage';
 import { AppointmentsPage } from '../modules/appointments/AppointmentsPage';
+import { BookAppointmentPage } from '../modules/appointments/BookAppointmentPage';
 import { ClinicalPage } from '../modules/clinical/ClinicalPage';
 import { CyclesPage } from '../modules/treatment-cycles/CyclesPage';
 import { MonitoringPage } from '../modules/follicular-monitoring/MonitoringPage';
@@ -16,6 +19,8 @@ import { AndrologyPage } from '../modules/andrology/AndrologyPage';
 import { CryostoragePage } from '../modules/cryostorage/CryostoragePage';
 import { CompliancePage } from '../modules/compliance/CompliancePage';
 import { BillingPage } from '../modules/billing/BillingPage';
+import { EstimateWizard } from '../modules/billing/EstimateWizard';
+import { EstimateDetail } from '../modules/billing/EstimateDetail';
 import { ReportsPage } from '../modules/reports/ReportsPage';
 import { AcademyPage } from '../modules/academy/AcademyPage';
 import { FinalAssessmentPage, LessonPage } from '../modules/academy/LessonPage';
@@ -77,6 +82,11 @@ export function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth><AppShell /></RequireAuth>}>
         <Route index element={<Home />} />
+        <Route path="patients/:coupleId" element={<Guard module="patients"><CoupleWorkspace /></Guard>} />
+        <Route path="appointments/book" element={<Guard module="appointments"><BookAppointmentPage /></Guard>} />
+        <Route path="billing/estimates/new" element={<Guard module="billing"><EstimateWizard /></Guard>} />
+        <Route path="billing/estimates/:id" element={<Guard module="billing"><EstimateDetail /></Guard>} />
+        <Route path="tasks" element={<Guard module="tasks"><TasksPage /></Guard>} />
         <Route path="academy/lesson/:id" element={<Guard module="academy"><LessonPage /></Guard>} />
         <Route path="academy/final" element={<Guard module="academy"><FinalAssessmentPage /></Guard>} />
         {PAGES.map(([key, el]) => (

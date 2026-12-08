@@ -1,3 +1,5 @@
+import { PACKAGE_MASTER } from './billingMasters';
+import { CONSENT_TYPES_FROM_TEMPLATES } from './consentTemplates';
 import type {
   Branch,
   ConsentType,
@@ -250,54 +252,9 @@ export const MASTERS: MasterItem[] = [
   m('paymentModes', 'CHQ', 'Cheque'),
 ];
 
-export const CONSENT_TYPES: ConsentType[] = [
-  { id: 'CT-GEN', name: 'General ART registration consent', appliesTo: 'Couple', procedureTypes: [], validityMonths: 12, description: 'Couple consents to evaluation and treatment at the ART clinic.', demoTemplate: true },
-  { id: 'CT-IVF', name: 'IVF / ICSI treatment consent', appliesTo: 'Cycle', procedureTypes: ['IVF', 'ICSI'], validityMonths: null, description: 'Consent for the specific treatment cycle and laboratory procedures.', demoTemplate: true },
-  { id: 'CT-OPU', name: 'Ovum pickup & anaesthesia consent', appliesTo: 'Procedure', procedureTypes: ['OPU'], validityMonths: null, description: 'Consent for transvaginal oocyte retrieval under anaesthesia.', demoTemplate: true },
-  { id: 'CT-ET', name: 'Embryo transfer consent', appliesTo: 'Procedure', procedureTypes: ['Embryo Transfer', 'Frozen Embryo Transfer'], validityMonths: null, description: 'Consent for transfer, including number of embryos to be transferred.', demoTemplate: true },
-  { id: 'CT-CRYO', name: 'Cryopreservation & storage consent', appliesTo: 'Cycle', procedureTypes: [], validityMonths: 12, description: 'Consent for freezing and storage of gametes/embryos, with review period.', demoTemplate: true },
-  { id: 'CT-IUI', name: 'IUI consent', appliesTo: 'Procedure', procedureTypes: ['IUI'], validityMonths: null, description: 'Consent for intrauterine insemination with partner sperm.', demoTemplate: true },
-  { id: 'CT-DISP', name: 'Embryo / gamete disposition consent', appliesTo: 'Couple', procedureTypes: [], validityMonths: null, description: 'Couple’s instructions on use, donation for research or discard of surplus material.', demoTemplate: true },
-];
+export const CONSENT_TYPES: ConsentType[] = CONSENT_TYPES_FROM_TEMPLATES;
 
-export const PACKAGES: IvfPackage[] = [
-  {
-    id: 'PKG-IVF',
-    name: 'IVF Standard Package',
-    cycleType: 'IVF',
-    price: 145000,
-    inclusions: ['Consultations during cycle', 'Follicular monitoring scans', 'OPU with anaesthesia', 'Conventional insemination', 'Embryo culture up to Day 5', 'One fresh embryo transfer'],
-    exclusions: ['Stimulation medication', 'Cryopreservation & storage', 'Genetic testing', 'Additional investigations'],
-    active: true,
-  },
-  {
-    id: 'PKG-ICSI',
-    name: 'ICSI Standard Package',
-    cycleType: 'ICSI',
-    price: 175000,
-    inclusions: ['Consultations during cycle', 'Follicular monitoring scans', 'OPU with anaesthesia', 'ICSI', 'Embryo culture up to Day 5', 'One fresh embryo transfer'],
-    exclusions: ['Stimulation medication', 'Cryopreservation & storage', 'Surgical sperm retrieval', 'Genetic testing'],
-    active: true,
-  },
-  {
-    id: 'PKG-IUI',
-    name: 'IUI Package',
-    cycleType: 'IUI',
-    price: 18000,
-    inclusions: ['Consultation', 'Up to 3 monitoring scans', 'Sperm preparation', 'IUI procedure'],
-    exclusions: ['Medication', 'Investigations'],
-    active: true,
-  },
-  {
-    id: 'PKG-FET',
-    name: 'Frozen Embryo Transfer Package',
-    cycleType: 'FET',
-    price: 65000,
-    inclusions: ['Endometrial preparation scans', 'Embryo thaw', 'Embryo transfer'],
-    exclusions: ['Medication', 'Annual storage renewal'],
-    active: true,
-  },
-];
+export const PACKAGES: IvfPackage[] = PACKAGE_MASTER;
 
 /** Configurable charge master — billing lines pick rates from here. */
 export const CHARGES = {

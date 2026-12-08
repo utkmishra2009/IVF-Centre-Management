@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { CircleAlert, Sparkles } from 'lucide-react';
+import { PartnerSource, type PartnerPick } from './PartnerSource';
 import { Drawer } from '../../components/ui/Overlay';
 import { Field } from '../../components/ui/Misc';
 import { Term } from '../../components/ui/Term';
 import { BRANCHES, SPECIALIST_IDS, USERS } from '../../data/reference';
-import { registerCouple } from '../../services/workflows';
+import { registerCouple, type PartnerRef } from '../../services/workflows';
 import { useToast } from '../../store/toast';
 import { addDays, todayIST } from '../../utils/format';
 import { db } from '../../data/db';
@@ -60,13 +61,22 @@ function sample(): Values {
 export function RegisterCoupleDrawer({ onClose, onDone, duplicateDemo }: { onClose: () => void; onDone: (coupleId: string) => void; duplicateDemo?: boolean }) {
   const toast = useToast();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [fPick, setFPick] = useState<PartnerPick>({ mode: 'hmis' });
+  const [mPick, setMPick] = useState<PartnerPick>({ mode: 'hmis' });
+  const picks = useRef({ f: fPick, m: mPick });
+  picks.current = { f: fPick, m: mPick };
   const {
     register,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
-    resolver: zodResolver(schema),
+    // Partner fields are validated only when that partner is registered new.
+    resolver: (values, ctx, opts) => {
+      const { f, m } = picks.current;
+      const sc = schema.extend({ female: f.mode === 'new' ? schema.shape.female : z.any(), male: m.mode === 'new' ? schema.shape.male : z.any() });
+      return zodResolver(sc)(values, ctx, opts as never) as never;
+    },
     defaultValues: {
       female: { ...blankPartner, menstrualHistory: '', obstetricHistory: '' },
       male: { ...blankPartner, reproductiveHistory: '' },
@@ -88,15 +98,25 @@ export function RegisterCoupleDrawer({ onClose, onDone, duplicateDemo }: { onClo
       const existing = all.find((p) => p.sex === 'F');
       const s = sample();
       if (existing) s.female.phone = existing.phone;
+      setFPick({ mode: 'new' });
+      setMPick({ mode: 'new' });
       reset(s);
     });
   }, [duplicateDemo, reset]);
 
   const submit = async (v: Values) => {
     setServerError(null);
+    const ref = (pick: PartnerPick, form: Values['female'] | Values['male'], label: string): PartnerRef => {
+      if (pick.mode === 'new') return { source: 'new', ...form };
+      if (!pick.selected) throw new Error(`${label}: search HMIS and select the patient, or switch to “New patient”.`);
+      return { source: 'hmis', uhid: pick.selected.uhid, completion: pick.completion };
+    };
     try {
-      const id = await registerCouple({ ...v, marriageDate: v.marriageDate || undefined });
-      toast.success('Couple registered', `${id} created with two linked patient records.`);
+      const female = ref(fPick, v.female, 'Female partner');
+      const male = ref(mPick, v.male, 'Male partner');
+      const id = await registerCouple({ ...v, female, male, marriageDate: v.marriageDate || undefined });
+      const how = (p: PartnerPick) => (p.mode === 'hmis' ? 'linked from HMIS' : 'new HMIS registration');
+      toast.success('Couple created', `${id} · female ${how(fPick)}, male ${how(mPick)}. No duplicate patient records were created.`);
       onDone(id);
     } catch (e) {
       setServerError(e instanceof Error ? e.message : String(e));
@@ -163,11 +183,11 @@ export function RegisterCoupleDrawer({ onClose, onDone, duplicateDemo }: { onClo
       wide
       recordLabel={false}
       title="Register a new couple"
-      subtitle={<>Creates two Patient IDs, two UHIDs and one <Term k="CoupleID">Couple ID</Term>.</>}
+      subtitle={<>Link each partner from the hospital HMIS, or register them new. One <Term k="CoupleID">Couple ID</Term> links both.</>}
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn btn--ghost" onClick={() => reset(sample())} title="Fills fictional demo values">
+          <button type="button" className="btn btn--ghost" onClick={() => { setFPick({ mode: 'new' }); setMPick({ mode: 'new' }); reset(sample()); }} title="Fills fictional demo values (both partners new)">
             <Sparkles aria-hidden /> Fill sample details
           </button>
           <span style={{ flex: 1 }} />
@@ -175,7 +195,7 @@ export function RegisterCoupleDrawer({ onClose, onDone, duplicateDemo }: { onClo
             Cancel
           </button>
           <button type="submit" form="register-couple" className="btn btn--primary" disabled={isSubmitting} data-tour="btn-save-couple">
-            {isSubmitting ? 'Saving…' : 'Register couple'}
+            {isSubmitting ? 'Linking…' : 'Create couple'}
           </button>
         </>
       }
@@ -186,13 +206,20 @@ export function RegisterCoupleDrawer({ onClose, onDone, duplicateDemo }: { onClo
             <CircleAlert aria-hidden /> {serverError}
           </div>
         )}
+        <div className="reg-steps" aria-hidden>
+          <span className={fPick.mode === 'new' || fPick.selected ? 'is-done' : 'is-now'}>1 · Female partner</span>
+          <span className={mPick.mode === 'new' || mPick.selected ? 'is-done' : fPick.selected || fPick.mode === 'new' ? 'is-now' : ''}>2 · Male partner</span>
+          <span>3 · Couple details</span>
+        </div>
         <fieldset className="form-section" data-tour="form-female">
           <legend>Female partner</legend>
-          {partnerFields('female')}
+          <PartnerSource slot="F" value={fPick} onChange={setFPick} other={mPick.selected?.uhid} />
+          {fPick.mode === 'new' && partnerFields('female')}
         </fieldset>
         <fieldset className="form-section" data-tour="form-male">
           <legend>Male partner</legend>
-          {partnerFields('male')}
+          <PartnerSource slot="M" value={mPick} onChange={setMPick} other={fPick.selected?.uhid} />
+          {mPick.mode === 'new' && partnerFields('male')}
         </fieldset>
         <fieldset className="form-section" data-tour="form-couple">
           <legend>Couple & treatment details</legend>

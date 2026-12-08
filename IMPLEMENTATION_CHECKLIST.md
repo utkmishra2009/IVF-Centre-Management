@@ -1,6 +1,6 @@
 # Implementation checklist
 
-Last updated: **08-Dec-2026** · Batch 1 + IVF Academy & Guided Demonstration Engine + Demo Data & Scenario Engine + UX polish round
+Last updated: **08-Dec-2026** · Batch 1 + IVF Academy + Demo Data engine + UX polish + Master Enhancement + **Appointments, Billing, Packages & Estimation release**
 
 Legend: ✅ done · 🟡 live register (real, linked data; full entry forms in the batch shown) · ⏳ scheduled · 🔌 simulated / mock
 
@@ -9,10 +9,11 @@ Legend: ✅ done · 🟡 live register (real, linked data; full entry forms in t
 | Item | Result |
 | --- | --- |
 | `npm run build` (tsc strict + Vite) | ✅ success |
-| `npm test` | ✅ 8 files · 47 tests passing · no React warnings |
-| Browser walkthrough of every guided flow (Playwright, production build) | ✅ 52 / 52 flows complete — journey (23 stages), 8 tutorials with real transactions, 8 role tours, 30 scenario demos, 5 library demos; every spotlight target found |
+| `npm test` | ✅ 9 files · 49 tests passing — including the scenario suite, which executes all **264** Test Lab scenarios (149 clinical + 115 appointment / billing / package / estimate) and verifies the demo data is unchanged afterwards |
+| Browser walkthrough of every guided flow (Playwright, production build) | ✅ 57 / 57 flows complete — journey (23 stages), 13 tutorials with real transactions (incl. booking, walk-in, check-in, package assignment, estimate, refund approval), 8 role tours, 30 scenario demos, 5 library demos; no console errors |
+| End-to-end UI script (booking → walk-in → check-in → estimate → real PDF download → convert → package assignment) | ✅ all steps; PDF verified as a genuine `%PDF` file |
 | Self-running journey (auto mode, fast) | ✅ all 23 stages, 77 s, no missing targets |
-| Route sweep | ✅ 264 route-views (8 roles × 25 routes at 1366 px + 375 / 1024 / 1920 px) — no console errors, no horizontal overflow, no empty pages |
+| Route sweep | ✅ 506 route-views (8 roles × 46 routes at 1366 px + 375 / 1024 / 1920 px, incl. all new appointment / billing / estimate screens) — no console errors, no horizontal overflow, no empty pages; element-level overflow check on 13 new mobile screens clean |
 
 ## Batch status
 
@@ -22,12 +23,105 @@ Legend: ✅ done · 🟡 live register (real, linked data; full entry forms in t
 | — | **Redesign**: official logo, brand spectrum identity, decluttered screens, mobile-first navigation | ✅ |
 | — | **IVF Academy & Guided Demonstration Engine** (separate brief) | ✅ |
 | — | **Demo Data & Scenario Simulation Engine** (separate brief) | ✅ |
-| 2 | Patient & couple editing, appointment calendars, clinical assessment forms | ⏳ (registration + arrivals already live) |
+| — | **Master Enhancement** (HMIS integration, Couple 360°, journey, consents, Demo Centre testing, configuration) | ✅ phases 1–7 — see below |
+| — | **Appointments, Billing, Packages & Billing Estimation** (two briefs) | ✅ phases A–F — see below |
+| 2 | Patient & couple editing, clinical assessment forms | ⏳ (registration, full appointment management already live) |
 | 3 | Cycle creation & stage completion, medication orders, monitoring entry, procedure documentation | ⏳ (scan review + dose recording already live) |
 | 4 | Oocyte grid, day-wise observation entry, grading forms | ⏳ (fertilisation check + disposition authorisation already live) |
 | 5 | Tank map, freeze / move / thaw entry, consent templates editor | ⏳ (consent sign + verify already live) |
-| 6 | Package editing, invoice generation, report builder, PDF | ⏳ (payment recording already live) |
+| 6 | Package master editing UI, report builder | ⏳ (invoices, payments, refunds, packages, estimates, real PDF already live) |
 | 8 | Final QA, code-splitting, Slate deployment | ⏳ |
+
+
+## Appointments, Billing, Packages & Estimation — phase report (08-Dec-2026)
+
+### Phase A — Data entities & central services
+- ✅ Separate stores (Dexie v3): service catalogue, allocations, refunds, package assignments, package utilisation, estimates; existing invoices / payments / appointments extended (backward compatible — legacy `Scheduled` reads as Booked, `Arrived` as Checked in)
+- ✅ One calculation engine (`services/billing/calc.ts`): line → discount → taxable → tax → total; invoice-level discount apportioned before tax; outstanding = total − (payments + allocations − processed refunds); status always derived from money (never “Paid” with a balance; fully waived = Adjusted)
+- ✅ Configurable masters: 18 appointment types, doctor schedules (days, hours, breaks, slot length, capacity, buffer, senior fee), holidays, blocks, delays, reschedule / refund rules, tax codes, role discount limits, billing and estimate rules
+- ✅ Deterministic seed (v3): 35 services, 7 packages (1 inactive), 31 assignments with utilisation from real clinical records, advances, a pending refund, 9 estimates across every status (incl. a v1→v2 revision and a converted one)
+
+### Phase B — Appointments
+- ✅ Dashboard: Day (worklist + doctor-wise waiting queue + doctor load), Week, Month and List views; date navigation; doctor filter; compact status chips; KPI strip (today, to confirm, waiting, in consultation, completed, fees pending)
+- ✅ 6-step booking (`/appointments/book`): patient (IVF couple / HMIS search / new registration) → context → type (from master) → doctor (schedule, fee, queue) → date & slot grid (free / full / break / blocked / past with reasons) → review (package cover or fee) → confirmation with Appointment ID, SMS (simulated), schedule + worklist + tasks updated
+- ✅ Couple visit = one shared appointment, never duplicated per partner; duplicates blocked across partners
+- ✅ Statuses Draft → Booked → Confirmed → Checked in / Waiting → In consultation → Completed; Rescheduled (original kept, new record linked, package cover moves), Cancelled (reason, by whom, refund policy), No Show (explicit only, never automatic)
+- ✅ Check-in with identity verification, arrival early / on time / late, queue position, waiting time incl. doctor delay; walk-ins join the queue immediately (outside slot capacity)
+- ✅ Contextual drawer actions; disabled actions say why (“Check-in opens on the appointment day”)
+- ✅ Fee logic: package coverage check at booking and at collection; Paid / Package covered / Waived / Refunded; completion never depends on payment
+
+### Phase C — Billing
+- ✅ Dashboard tiles (click to filter): today’s collections, billed, outstanding, paid, pending, partially paid, refunds to action (+ discount approvals), package utilisation; period filter
+- ✅ Tabs: Invoices · Payments · Advances · Refunds · IVF packages · Estimates · Service catalogue
+- ✅ Invoice drawer: items with discount / tax, totals, ledger (payments, allocations, refunds), partial / full payment (Cash, UPI, Card, NEFT, Bank Transfer, Cheque, simulated gateway), allocate advance, discount / waiver (role limit → approval, four-eyes), add service, refund request → approve → process, cancel (blocked when money received), audit trail, **real PDF** + print
+- ✅ Manual invoice from the catalogue (draft or generated); service catalogue editor (price, tax, active) — issued invoices keep their snapshot price
+
+### Phase D — Packages
+- ✅ Master with code, category, base / discounted price, validity, inclusions with quantities, exclusions, cycles, milestones, refund policy, cancellation rules, active flag
+- ✅ Assignment wizard: couple → cycle → package (fit-first, side-by-side comparison of up to 3) → review milestones → confirm (package invoice raised); duplicate / inactive / wrong-cycle blocked
+- ✅ Assignment drawer: utilisation per service, milestones (financial only, never block clinical work unless configured), records, refund eligibility; charge a service (covered → utilisation; excluded / exhausted → explicit confirmation → separate invoice); extend (manager, grace period), hold / resume, close (unused listed), cancel (refund **request** per policy, never automatic)
+
+### Phase E — Billing Estimation
+- ✅ Worklist with analytics (issued, acceptance and conversion rate, average, accepted-not-invoiced, expiring ≤ 7 days) and filters
+- ✅ 6-step wizard (`/billing/estimates/new`) with a running cost summary (category bar, min / expected / max); package vs itemised with typical-cost comparison; included / optional / conditional / excluded items; quantity ranges
+- ✅ A4 “TREATMENT COST ESTIMATE” on screen and as a **real PDF** (jsPDF + autoTable): header, patient info, cost table, summary, scenarios, package details, terms, signatures, page numbers, demo watermark
+- ✅ Share by email / WhatsApp (simulated — says so; failure path shown), copy number, reprint; acknowledgement (never invoices); revise → new version with change highlighting; duplicate; cancel; controlled conversion (confirm items, package-covered never billed, cycle picker, expired needs manager); estimate vs actual by category
+
+### Phase F — Demo Centre, tasks, QA
+- ✅ **115 new executable scenarios** in 16 categories (Appointment Booking, Doctor Scheduling, Check-in & Queue, Reschedule & Cancel, Walk-in, Consultation Billing, Invoice Management, Partial & Advance Payments, Refunds, Discounts & Waivers, Package Assignment, Package Utilisation, Package Expiry, Package Cancellation, Integrated Workflows, Billing Estimation) — positive, negative, boundary, exception, role-based and integration; each with preconditions, test data, steps, expected, actual, pass / fail and a **recovery action**; CSV export includes all fields
+- ✅ Required cases: package-covered appointment (CBL-003), double-charge attempt (CBL-002 / CBL-004 / INT-104), partial → outstanding → settlement (PAY-001 / INT-106), cancellation + refund approval (RFD-001 / INT-107)
+- ✅ Test Lab suite switch: All · Clinical & lab · Front office & billing
+- ✅ 5 new guided demos (book, walk-in, assign package, estimate, approve refund) + updated check-in, front-desk, billing and manager tours; new “E · Front office, packages & billing” section and 5 presenter notes
+- ✅ Tasks / alerts: pending confirmations, refund approval / processing, discount approvals, packages expiring, overdue payment milestones, estimates expiring
+- ✅ Fixes found on the way: date-difference direction in investigation-validity and package-grace rules; dialog scrim stacking above dialogs; PDF plugin interop in the production bundle
+
+## Master Enhancement — phase report (08-Dec-2026)
+
+### Phase 1 — Design system & shell
+- ✅ Login already had password visibility, remember me, forgot-password, validation and failure states; added a visible loading state and a help hint after repeated failures
+- ✅ Selective neomorphism only on small controls: segmented toggles, chips, journey nodes, the new configuration switches. Forms, tables, worklists, modals and documents stay conventional
+- ✅ Shared finding pattern (Hard stop / Warning / Information, each with “What to do” and the rule ID); toasts moved to top-centre so they never cover sheet actions
+- ✅ Breadcrumbs, module tiles, contextual help (“What is OPU?” panel in the procedure drawer)
+
+### Phase 2 — Patients, couples, HMIS
+- ✅ `src/services/integrations/hmis.ts` — **HmisAdapter interface** + `MockHmisAdapter` (search, demographics, UHID validation, registration, demographic write-back). Swap the adapter for real APIs; screens are unchanged
+- ✅ Simulated HMIS master patient index (`hmis` table, Dexie v2): every IVF patient plus 25 HMIS-only people, including multiple “Sharma” matches, a person registered twice, and incomplete demographics
+- ✅ Registration per partner: **Existing HMIS patient** (search → select → link) or **New patient** (UHID issued by simulated HMIS). All four combinations supported; checks run for both partners before anything is written
+- ✅ Blocks: duplicate UHID / HMIS look-alike, wrong sex for slot, same person twice, already linked to an active couple, incomplete demographics (complete inline → written back), HMIS timeout / failure (retry or register-new recovery)
+- ✅ **Couple 360° workspace** `/patients/:coupleId`: header (IDs, UHIDs with HMIS/new badges, contacts, status, consultant), journey tracker, stage panel, tabs — Partners, Clinical, Cycles, Laboratory, Consents, Billing, Documents, Audit timeline; pin couples; recent couples
+- ✅ Global search adds appointment IDs; couple results open the workspace
+
+### Phase 3 — Workflow, tasks, alerts
+- ✅ Journey engine (`src/services/journey.ts`) derived from real records and the configurable stage master (18 stages; only those applicable to IVF/ICSI/IUI/FET shown). States: Completed, In Progress, Pending, Not Started, On Hold, Cancelled, Failed
+- ✅ Stage panel: status, required documentation, records, required consents, pending tasks, responsible department, next step, “Mark stage complete” (evidence-checked)
+- ✅ Operations service with validations: appointments (slots, clinic hours, doctor off-days, duplicates, double-booking, walk-in, reschedule), clinical (finalise rules, final records immutable, duplicate investigations), cycles (duplicate active cycle, consent/investigation/assessment pre-checks, hold/cancel/resume, stage evidence, outcome, closure), procedures (readiness + documentation), andrology/embryology (witness, traceability, MII/2PN rules), cryostorage (occupied/out-of-range positions, consent, witness, barcode match, renewal), billing (packages, invoices, duplicates, association)
+- ✅ **My Pending Tasks** `/tasks` — generated from live records with priority, due date, status, department, couple/cycle and a direct “Open”; saved filter preference
+- ✅ **Smart alerts** in the bell — Critical / Action required / Reminder / Informational, configurable rules, simulated-integration failures surfaced and labelled
+
+### Phase 4 — Consent management
+- ✅ 21 fictional templates (`src/data/consentTemplates.ts`) covering all 19 requested categories + IUI + disposition: document number, version, effective date, purpose, paragraph explanations, risks, alternatives, declarations, mandatory fields with pre-fill sources, signatories
+- ✅ A4 print-ready document with centre header, IDs, DEMO watermark and banner, signature blocks (patients, consultant, witness), date/time, interpreter; Print and “PDF” (print-to-PDF, simulated)
+- ✅ Lifecycle: Generated (Draft) → Save draft → Submit for signature (mandatory fields enforced) → Record signatures (demo, never automatic; both partners/witness/consultant required) → Verify → New version (old Superseded) / Withdraw (procedure re-blocked) / Expired
+- ✅ Consent-mapping master drives **Pending Consents** per stage and per cycle type; procedure readiness uses the same mapping; wrong patient / wrong template / outdated / expired consents are rejected
+- ✅ Version history and audit history (previous → new status, reason) inside each consent
+
+### Phase 5 — Demo Centre
+- ✅ Demo dashboard: Mode A (normal application) vs Mode B (guided client demonstration with presenter notes linked to the proving tests); complete journey (self-running or presenter-driven); department demonstrations (switch role + guided tour); scenario library by type
+- ✅ **Test Lab** — scenario engine (`src/services/testing`): each case has ID, title, module, department, type, role, preconditions, test data, steps, expected, actual, pass/fail, explanation, reset. Runs REAL workflow code as the scenario’s role inside a database sandbox (snapshot → execute → compare → restore)
+- ✅ **149 scenarios**: Registration 18 · Appointments 14 · Clinical 12 · Treatment cycle 23 · Laboratory 18 · Cryostorage 15 · Consent 19 · Billing 13 · Integration 13 · Access 4 — Positive, Negative, Boundary, Exception, Integration and Role-based
+- ✅ Coverage dashboard from execution records (total, executed, passed, failed, not executed, positive / negative pass rate, module coverage); Run one / Run all in view / Reset results / CSV / Print
+- ✅ Integration simulator: HMIS, LIS, RIS, payment gateway, SMS/WhatsApp, ART registry — each switchable Normal / Timeout / Failure, try-it buttons, integration log; all labelled SIMULATED
+
+### Phase 6 — Configuration
+- ✅ Administration → **Configuration**: consent-to-stage mapping (add / remove / severity), consent template master (enable/disable; regulated templates flagged), journey stages (rename / enable), workflow validation rules (Hard / Warning / Info / Off + parameters), alert rules (category / on-off), clinic hours, slot length, doctor availability, investigation validity — stored in the demo database and **read live by the workflows** (proved by TC-CYC-003)
+- ✅ Compliance → Template library (A4 preview by category) and Stage mapping view
+
+### Phase 7 — Data, integration & QA (executed)
+- ✅ Dataset v2: HMIS index, document repository (≈150 fictional documents derived from real records), `hmisSource` on every patient; automatic regeneration when an older dataset is found
+- ✅ `npm test`: 49 passing (scenario suite runs 149 cases, all pass, data verified unchanged)
+- ✅ Browser: Test Lab “Run all” — 149 / 149 passed in Chromium (~52 s with sandbox restore)
+- ✅ Browser: consent lifecycle end-to-end through the UI (generate → complete → submit → sign → verify) succeeded
+- ✅ Guided flows and route sweep re-run after the changes (results in the delivery note); a real bug found and fixed — the “Learn while you work” tutorial inherited the previous tutorial’s role and opened a screen that role cannot access
 
 ## UX polish round (apple-design)
 
@@ -105,9 +199,19 @@ Legend: ✅ done · 🟡 live register (real, linked data; full entry forms in t
 
 ## Live transactions (validated, permission-checked, audited)
 
-Register couple (with duplicate prevention) · mark arrived / no-show / complete · scan review with documented decision · record medication dose · fertilisation check (creates embryos for 2PN only) · two-person disposition authorisation · consent sign + verify (unblocks procedure) · record payment (balance-checked) · master configuration
+Register couple (with duplicate prevention) · book / confirm / check in / start / complete / reschedule / cancel / no-show / walk-in · collect / waive fee · invoices, payments, advances, allocations, discounts, refunds · package assign / utilise / extend / hold / close / cancel · estimates (create, generate, share, acknowledge, revise, convert) · scan review with documented decision · record medication dose · fertilisation check (creates embryos for 2PN only) · two-person disposition authorisation · consent sign + verify (unblocks procedure) · record payment (balance-checked) · master configuration
 
 ## Known limitations
+
+- **HMIS, LIS, RIS, payment gateway, messaging and ART registry are simulated.** Items needing real integration: HMIS patient search / demographics / UHID issue / write-back (`HmisAdapter`), LIS results, RIS reports, payment gateway, SMS/WhatsApp provider, ART registry submission format.
+- **Needs IVF-specialist validation:** journey stages, stage evidence rules, investigation validity periods, every rule in the validation master, alert rules, the MII/2PN checks, consent-to-stage mapping.
+- **Needs legal validation:** all 21 consent templates (wording, signatories, validity), especially donor, embryo donation (disabled by default), disposition and storage templates, against the ART (Regulation) Act 2021 and rules.
+- Documents: upload is simulated (file name and size only). Estimates and invoices produce real PDF files (jsPDF); consents and reports use print-to-PDF.
+- Payment gateway, SMS / WhatsApp / e-mail sharing and refund transfers are simulated (references are generated, nothing is sent or charged). Tax codes and rates are illustrative demo configuration — confirm with finance / legal advisers.
+- Money is held as rupees with 2-decimal rounding in the browser; a production ledger needs server-side accounting, numbering series and GST invoicing rules.
+- PDF fonts have no ₹ glyph, so PDFs print “INR”.
+- Scenario tests run in the browser against IndexedDB; they are functional checks of the prototype logic, not a substitute for backend testing.
+- Some seed consents pre-date the document engine; they are populated from records the first time “Complete fields” is opened.
 
 - One-tap dashboard actions exist for consent verification and check-in only; other worklist items open their screen (full entry forms arrive with batches 2–6).
 - Drag-to-dismiss applies to drawers / bottom sheets on phones; dialogs keep the standard close.
@@ -119,4 +223,4 @@ Register couple (with duplicate prevention) · mark arrived / no-show / complete
 - Authentication and role permissions are browser simulations, not security controls.
 - Consent templates are DEMO – REQUIRES LEGAL VALIDATION; no government registry, LIS, payment gateway or messaging is connected (mock adapters only).
 - Bundle ~1.4 MB (≈417 KB gzipped); route-level code-splitting planned for Batch 8.
-- In the hosted claude.ai preview, CSV downloads are blocked by the viewer sandbox (they work in the real build).
+- In the hosted claude.ai preview, CSV and PDF downloads are blocked by the viewer sandbox (they work in the real Slate build; Print still opens the PDF where pop-ups are allowed).

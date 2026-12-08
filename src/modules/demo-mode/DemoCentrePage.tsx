@@ -1,3 +1,6 @@
+import { calcInvoice } from '../../services/billing/calc';
+import { DemoOverview, IntegrationsPanel, TestLab } from './DemoLab';
+import { TESTS } from '../../services/testing/library';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronDown, CircleCheck, CircleX, History, MousePointerClick, Play, RefreshCw, RotateCcw, ShieldCheck, SquareArrowOutUpRight } from 'lucide-react';
@@ -63,7 +66,7 @@ function HistoryDrawer({ coupleId, onClose }: { coupleId: string; onClose: () =>
     embryos.forEach((e) => ev.push({ date: e.createdOn, kind: 'Embryo', text: `${e.id} · ${e.status}${e.dispositions.length ? ` · ${e.dispositions.map((d) => d.type).join(' → ')}` : ''}`, id: e.id }));
     cryo.forEach((i) => ev.push({ date: i.frozenOn, kind: 'Cryostorage', text: `${i.materialType} · ${i.location.tankId}/C${i.location.canister}/G${i.location.goblet}/P${i.location.position} · ${i.status}`, id: i.id }));
     consents.forEach((k) => ev.push({ date: k.signedOn ?? c?.registeredOn ?? '', kind: 'Consent', text: `${k.consentTypeId} · ${k.status}`, id: k.id }));
-    invoices.forEach((i) => ev.push({ date: i.date, kind: 'Invoice', text: `${fmtINR(i.lines.reduce((a, l) => a + l.qty * l.rate, 0) - i.discount)} · ${i.status}`, id: i.id }));
+    invoices.forEach((i) => ev.push({ date: i.date, kind: 'Invoice', text: `${fmtINR(calcInvoice(i).grand)} · ${i.status}`, id: i.id }));
     pays.forEach((p) => ev.push({ date: p.date, kind: p.refund ? 'Refund' : 'Payment', text: `${fmtINR(p.amount)} · ${p.mode}`, id: p.id }));
     return ev.sort((a, b) => b.date.localeCompare(a.date));
   }, [coupleId, L.ready]);
@@ -270,10 +273,12 @@ export function DemoCentrePage() {
   return (
     <ModulePage
       module="demo"
-      description="A complete fictional IVF centre. Open any scenario on the normal screens, run its guided demo, see its full history, or restore it."
-      activeTab={params.get('tab') === 'health' ? 'health' : params.get('tab') === 'restore' ? 'restore' : 'scenarios'}
-      onTab={(k) => setParams(k === 'scenarios' ? {} : { tab: k }, { replace: true })}
+      description={`Demonstrate, train and test: run the complete journey, department demos, guided client presentations, and ${TESTS.length} executable test scenarios (clinical, appointments, billing, packages, estimates) against live application logic.`}
+      activeTab={['health', 'restore', 'scenarios', 'tests', 'integrations'].includes(params.get('tab') ?? '') ? params.get('tab')! : 'overview'}
+      onTab={(k) => setParams(k === 'overview' ? {} : { tab: k }, { replace: true })}
       tabs={[
+        { key: 'overview', label: 'Demo dashboard', content: <DemoOverview onTab={(k) => { const [tab, ...rest] = k.split('&'); setParams(new URLSearchParams([['tab', tab], ...rest.map((r) => r.split('=') as [string, string])]), { replace: true }); }} /> },
+        { key: 'tests', label: 'Test Lab', count: TESTS.length, content: <TestLab key={`${params.get('type')}-${params.get('case')}-${params.get('suite')}`} initialType={params.get('type') ?? undefined} initialCase={params.get('case') ?? undefined} initialSuite={params.get('suite') ?? undefined} /> },
         {
           key: 'scenarios',
           label: 'Scenarios',
@@ -294,6 +299,7 @@ export function DemoCentrePage() {
             </div>
           ),
         },
+        { key: 'integrations', label: 'Integrations', content: <IntegrationsPanel /> },
         { key: 'health', label: 'Data health', content: <Health /> },
         { key: 'restore', label: 'Reset & restore', content: <Restore /> },
       ]}

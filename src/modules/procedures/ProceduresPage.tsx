@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { ProcedureDrawer } from './ProcedureDrawer';
 import { useSearchParams } from 'react-router-dom';
 import { ShieldCheck, ShieldAlert } from 'lucide-react';
 import { db } from '../../data/db';
@@ -17,11 +18,12 @@ export function ProceduresPage() {
   const all = useLive(() => db.procedures.toArray(), []);
   const rows = useMemo(() => (params.get('view') === 'today' ? (all ?? []).filter((p) => p.date === today) : all), [all, params, today]);
   const typeParam = params.get('type') ?? '';
+  const [open, setOpen] = useState<string | null>(null);
+  const openP = all?.find((p) => p.id === open);
   return (
     <ModulePage
       module="procedures"
       description="OPU, IUI, embryo transfer and frozen embryo transfer. A procedure cannot be completed until its consent is verified."
-      upcoming="Dedicated OPU, IUI, ET and FET documentation workflows with consent validation and embryo selection"
       summary={all && <SummaryStrip items={[
         { label: 'Today', value: all.filter((p) => p.date === today).length },
         { label: 'Scheduled (upcoming)', value: all.filter((p) => p.status === 'Scheduled' && p.date >= today).length, tone: 'var(--c-info)' },
@@ -29,7 +31,7 @@ export function ProceduresPage() {
         { label: 'Completed', value: all.filter((p) => p.status === 'Completed').length },
       ]} />}
       tabs={[{ key: 'p', label: 'Procedures', content: (
-        <DataTable rows={L.ready ? rows : undefined} rowKey={(p) => p.id}
+        <DataTable rows={L.ready ? rows : undefined} rowKey={(p) => p.id} onRowClick={(p) => setOpen(p.id)}
           columns={[
             { key: 'when', header: 'Date & time', label: 'Date & time', render: (p) => <span className="mono">{fmtDate(p.date)} · {fmtTime(p.time)}</span>, sortValue: (p) => p.date + p.time },
             { key: 'type', header: 'Procedure', label: 'Procedure', render: (p) => <TypeTag type={p.type} />, sortValue: (p) => p.type },
@@ -49,6 +51,8 @@ export function ProceduresPage() {
           ]}
           exportName="procedures" />
       ) }]}
-    />
+    >
+      {openP && <ProcedureDrawer p={openP} onClose={() => setOpen(null)} />}
+    </ModulePage>
   );
 }

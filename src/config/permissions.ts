@@ -22,7 +22,8 @@ export type ModuleKey =
   | 'academy'
   | 'demo'
   | 'administration'
-  | 'settings';
+  | 'settings'
+  | 'tasks';
 
 export type Access = 'full' | 'view';
 
@@ -55,6 +56,7 @@ export type Action =
   | 'billing.invoice'
   | 'billing.payment'
   | 'billing.packages'
+  | 'billing.approve'
   | 'reports.clinical'
   | 'reports.financial'
   | 'admin.users'
@@ -90,6 +92,7 @@ export const ACTION_LABELS: Record<Action, string> = {
   'billing.invoice': 'Create invoices',
   'billing.payment': 'Record payments',
   'billing.packages': 'Configure packages & charges',
+  'billing.approve': 'Approve discounts, waivers, refunds & package extensions',
   'reports.clinical': 'View clinical reports',
   'reports.financial': 'View financial reports',
   'admin.users': 'Manage users & roles',
@@ -103,7 +106,7 @@ interface RoleAccess {
   actions: Action[];
 }
 
-const COMMON: Partial<Record<ModuleKey, Access>> = { dashboard: 'full', academy: 'full', demo: 'full', settings: 'full' };
+const COMMON: Partial<Record<ModuleKey, Access>> = { dashboard: 'full', tasks: 'full', academy: 'full', demo: 'full', settings: 'full' };
 const ALL_ACTIONS = Object.keys(ACTION_LABELS) as Action[];
 
 export const ROLE_ACCESS: Record<RoleId, RoleAccess> = {
@@ -200,7 +203,7 @@ export const ROLE_ACCESS: Record<RoleId, RoleAccess> = {
   receptionist: {
     home: 'appointments',
     modules: { ...COMMON, patients: 'full', appointments: 'full', compliance: 'view', billing: 'view' },
-    actions: ['patient.register', 'patient.edit', 'appointment.manage', 'appointment.arrive', 'consent.record', 'demo.reset'],
+    actions: ['patient.register', 'patient.edit', 'appointment.manage', 'appointment.arrive', 'consent.record', 'billing.payment', 'demo.reset'],
   },
   billing: {
     home: 'billing',
@@ -221,10 +224,10 @@ export const ROLE_ACCESS: Record<RoleId, RoleAccess> = {
       andrology: 'view',
       cryostorage: 'view',
       compliance: 'view',
-      billing: 'view',
+      billing: 'full',
       reports: 'full',
     },
-    actions: ['reports.clinical', 'reports.financial', 'compliance.manage', 'demo.reset'],
+    actions: ['reports.clinical', 'reports.financial', 'compliance.manage', 'billing.approve', 'demo.reset'],
   },
 };
 

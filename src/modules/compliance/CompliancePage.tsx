@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { TemplateLibrary, StageMappingView } from '../consents/TemplateLibrary';
 import { useMemo, useState } from 'react';
 import { Drawer } from '../../components/ui/Overlay';
 import { KV } from '../../components/ui/Misc';
@@ -6,13 +8,13 @@ import { useToast } from '../../store/toast';
 import { signConsent, verifyConsent } from '../../services/workflows';
 import type { Consent } from '../../types/entities';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarClock, FileWarning, ShieldCheck } from 'lucide-react';
+import { CalendarClock, ShieldCheck } from 'lucide-react';
 import { db } from '../../data/db';
 import { useLive } from '../../hooks/useLive';
 import { useLookups } from '../../hooks/useLookups';
 import { DataTable } from '../../components/data/DataTable';
 import { ModulePage } from '../../components/data/Register';
-import { Badge, StatusBadge, TypeTag } from '../../components/ui/Badge';
+import { Badge, StatusBadge } from '../../components/ui/Badge';
 import { IdChip } from '../../components/ui/IdChip';
 import { Term } from '../../components/ui/Term';
 import { diffDays, fmtDate, todayIST } from '../../utils/format';
@@ -32,7 +34,7 @@ function ConsentDrawer({ c, typeName, onClose }: { c: Consent; typeName: string;
     }
   };
   return (
-    <Drawer title={typeName} subtitle={<span className="mono">{c.id} · {c.coupleId}{c.cycleId ? ` · ${c.cycleId}` : ''}</span>} onClose={onClose}>
+    <Drawer title={typeName} subtitle={<span className="mono">{c.id} · {c.coupleId}{c.cycleId ? ` · ${c.cycleId}` : ''}</span>} onClose={onClose} footer={<Link className="btn btn--primary" to={`/patients/${c.coupleId}?tab=consents&consent=${c.id}`}>Open A4 document &amp; history →</Link>}>
       <div className="stack">
         <span className="demo-tag" style={{ justifySelf: 'start' }}>Demo template – requires legal validation</span>
         <KV items={[['Status', <StatusBadge status={c.status} key="s" />], ['Couple', L.coupleName(c.coupleId)], ['Linked procedure', c.procedureId ?? '—'], ['Signatories', c.signatories.join(', ') || '—'], ['Witness', c.witnessName || '—'], ['Signed', fmtDate(c.signedOn)], ['Verified by', c.verifiedById ? `${L.userName(c.verifiedById)} · ${fmtDate(c.verifiedOn)}` : '—'], ['Review / expiry', fmtDate(c.expiresOn)], ['Document', c.documentName ?? '—']]} />
@@ -125,24 +127,8 @@ export function CompliancePage() {
             ]}
             exportName="compliance-tasks" />
         ) },
-        { key: 'templates', label: 'Consent templates', count: types?.length, content: (
-          <div className="grid grid--2">
-            {(types ?? []).map((t) => (
-              <section key={t.id} className="card">
-                <div className="card__head"><h2>{t.name}</h2><span className="demo-tag">Demo – requires legal validation</span></div>
-                <div className="card__body" style={{ display: 'grid', gap: 8 }}>
-                  <p className="muted">{t.description}</p>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    <Badge tone="outline">Applies to: {t.appliesTo}</Badge>
-                    {t.validityMonths && <Badge tone="outline">Review every {t.validityMonths} months</Badge>}
-                    {t.procedureTypes.map((p) => <TypeTag key={p} type={p} />)}
-                  </div>
-                  <p className="subtle" style={{ fontSize: 12, display: 'flex', gap: 6 }}><FileWarning size={14} /> Not a statutory form. Must be validated by legal counsel before use.</p>
-                </div>
-              </section>
-            ))}
-          </div>
-        ) },
+        { key: 'templates', label: 'Template library', count: 21, content: <TemplateLibrary /> },
+        { key: 'mapping', label: 'Stage mapping', content: <StageMappingView /> },
       ]}
     >
       {openC && <ConsentDrawer c={openC} typeName={typeName.get(openC.consentTypeId) ?? openC.consentTypeId} onClose={() => setOpen(null)} />}

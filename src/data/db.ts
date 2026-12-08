@@ -9,6 +9,14 @@ import type {
   Consent,
   ConsentType,
   Couple,
+  DocumentRecord,
+  Estimate,
+  PackageAssignment,
+  PackageUtilisation,
+  PaymentAllocation,
+  Refund,
+  ServiceItem,
+  HmisPatient,
   CryoItem,
   CryoTank,
   CryostorageMovement,
@@ -62,6 +70,14 @@ export class IvfDatabase extends Dexie {
   audit!: Table<AuditEvent, string>;
   notifications!: Table<AppNotification, string>;
   meta!: Table<MetaRecord, string>;
+  hmis!: Table<HmisPatient, string>;
+  documents!: Table<DocumentRecord, string>;
+  services!: Table<ServiceItem, string>;
+  allocations!: Table<PaymentAllocation, string>;
+  refunds!: Table<Refund, string>;
+  packageAssignments!: Table<PackageAssignment, string>;
+  packageUtilisation!: Table<PackageUtilisation, string>;
+  estimates!: Table<Estimate, string>;
 
   constructor(name = 'sofscript-ivf-demo') {
     super(name);
@@ -93,6 +109,20 @@ export class IvfDatabase extends Dexie {
       audit: 'id, at, entity, entityId, userId',
       notifications: 'id, at, read',
       meta: 'key',
+    });
+    // v2 — simulated HMIS master patient index and the couple document repository
+    this.version(2).stores({
+      hmis: 'uhid, mobile, lastName, sex',
+      documents: 'id, coupleId, cycleId, category',
+    });
+    // v3 — appointment/billing/package/estimate business modules
+    this.version(3).stores({
+      services: 'code, category, active',
+      allocations: 'id, paymentId, invoiceId, coupleId',
+      refunds: 'id, paymentId, invoiceId, coupleId, status',
+      packageAssignments: 'id, packageId, coupleId, cycleId, status',
+      packageUtilisation: 'id, assignmentId, serviceCode, sourceId, cycleId',
+      estimates: 'id, rootId, coupleId, cycleId, status',
     });
   }
 }
@@ -127,6 +157,14 @@ export const ALL_TABLES = [
   'audit',
   'notifications',
   'meta',
+  'hmis',
+  'documents',
+  'services',
+  'allocations',
+  'refunds',
+  'packageAssignments',
+  'packageUtilisation',
+  'estimates',
 ] as const;
 
 export type TableName = (typeof ALL_TABLES)[number];

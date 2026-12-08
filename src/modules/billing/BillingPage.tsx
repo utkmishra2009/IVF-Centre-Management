@@ -1,154 +1,153 @@
 import { useMemo, useState } from 'react';
-import { Drawer } from '../../components/ui/Overlay';
-import { useSession } from '../../store/session';
-import { useToast } from '../../store/toast';
-import { recordPayment } from '../../services/workflows';
-import type { Invoice, Payment } from '../../types/entities';
-import { useSearchParams } from 'react-router-dom';
-import { Check, Minus } from 'lucide-react';
-import { db } from '../../data/db';
-import { useLive } from '../../hooks/useLive';
-import { useLookups } from '../../hooks/useLookups';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { FilePlus2, PackagePlus, ReceiptText, Wallet } from 'lucide-react';
 import { DataTable } from '../../components/data/DataTable';
-import { ModulePage, SummaryStrip } from '../../components/data/Register';
-import { Badge, StatusBadge, TypeTag } from '../../components/ui/Badge';
+import { ModulePage } from '../../components/data/Register';
+import { Badge, StatusBadge } from '../../components/ui/Badge';
 import { IdChip } from '../../components/ui/IdChip';
-import { fmtDate, fmtINR } from '../../utils/format';
-import { invoiceNet } from '../dashboard/metrics';
+import { useLookups } from '../../hooks/useLookups';
+import { useLive } from '../../hooks/useLive';
+import { useSession } from '../../store/session';
+import { db } from '../../data/db';
+import { effectiveStatus, utilisationOf } from '../../services/billing/packages';
+import { addDays, fmtDate, fmtINRShort, todayIST } from '../../utils/format';
+import { InvoiceDrawer } from './InvoiceDrawer';
+import { AssignmentDrawer, AssignPackageDrawer, PackagesTab } from './Packages';
+import { AdvanceDialog, AdvancesTab, NewInvoiceDrawer, RefundsTab, ServicesTab } from './Panels';
+import { EstimatesTab } from './EstimatesTab';
+import { money, useMoney } from './shared';
+import type { Invoice } from '../../types/entities';
 
-function InvoiceDrawer({ inv, payments, onClose }: { inv: Invoice; payments: Payment[]; onClose: () => void }) {
-  const L = useLookups();
-  const { can } = useSession();
-  const toast = useToast();
-  const net = invoiceNet(inv);
-  const paid = payments.reduce((a, p) => a + p.amount, 0);
-  const due = Math.max(0, net - paid);
-  const [amount, setAmount] = useState(String(due));
-  const [mode, setMode] = useState<Payment['mode']>('UPI');
-  const [ref, setRef] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <Drawer wide title={<span className="mono">{inv.id}</span>} subtitle={`${L.coupleName(inv.coupleId)} · ${fmtDate(inv.date)}${inv.cycleId ? ` · ${inv.cycleId}` : ''}`} onClose={onClose}>
-      <div className="stack">
-        <table className="table invoice-lines">
-          <thead><tr><th>Item</th><th>Category</th><th style={{ textAlign: 'right' }}>Amount</th></tr></thead>
-          <tbody>
-            {inv.lines.map((l, i) => <tr key={i}><td data-label="Item">{l.description}</td><td data-label="Category">{l.category}</td><td data-label="Amount" className="num" style={{ textAlign: 'right' }}>{fmtINR(l.qty * l.rate)}</td></tr>)}
-            {inv.discount > 0 && <tr><td data-label="Item">Discount</td><td data-label="" /><td data-label="Amount" className="num" style={{ textAlign: 'right' }}>− {fmtINR(inv.discount)}</td></tr>}
-          </tbody>
-        </table>
-        <SummaryStrip items={[{ label: 'Net', value: fmtINR(net) }, { label: 'Received', value: fmtINR(paid), tone: 'var(--c-success)' }, { label: 'Outstanding', value: fmtINR(due), tone: due ? 'var(--c-warning-700)' : undefined }]} />
-        {payments.length > 0 && (
-          <ul className="receipts">
-            {payments.map((p) => <li key={p.id}><span className="mono">{p.id}</span><span>{fmtDate(p.date)} · {p.mode}{p.refund ? ' · Refund' : ''}</span><strong className="num" style={{ color: p.amount < 0 ? 'var(--c-danger-700)' : undefined }}>{fmtINR(p.amount)}</strong>{p.note && <span className="subtle">{p.note}</span>}</li>)}
-          </ul>
-        )}
-        {due > 0 && can('billing.payment') && (
-          <form className="card" data-tour="form-payment" onSubmit={async (e) => {
-            e.preventDefault(); setError(null);
-            try { const id = await recordPayment(inv.id, Number(amount), mode, ref); toast.success('Payment recorded', `Receipt ${id}`); }
-            catch (er) { setError(er instanceof Error ? er.message : String(er)); }
-          }}>
-            <div className="card__head"><h2>Record payment</h2></div>
-            <div className="card__body form-grid">
-              <label className="field"><span className="field__label">Amount (₹) <span className="field__req">*</span></span><input className="input" type="number" min={1} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
-              <label className="field"><span className="field__label">Mode <span className="field__req">*</span></span><select className="select" value={mode} onChange={(e) => setMode(e.target.value as Payment['mode'])}>{['UPI', 'Card', 'Cash', 'NEFT', 'Cheque'].map((m) => <option key={m}>{m}</option>)}</select></label>
-              <label className="field"><span className="field__label">Reference {mode !== 'Cash' && <span className="field__req">*</span>}</span><input className="input" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Transaction / cheque no." /></label>
-            </div>
-            <div className="card__foot">
-              {error && <span className="field__error" style={{ marginRight: 'auto' }}>{error}</span>}
-              <button type="submit" className="btn btn--primary">Save receipt</button>
-            </div>
-          </form>
-        )}
-        <p className="subtle" style={{ fontSize: 12 }}>Demonstration billing — not a replacement for a production accounting system. No payment gateway is connected.</p>
-      </div>
-    </Drawer>
-  );
-}
+const TABS = ['invoices', 'payments', 'advances', 'refunds', 'packages', 'estimates', 'services'] as const;
+type Tab = (typeof TABS)[number];
+const PERIOD_LIST: [string, string][] = [['today', 'Today'], ['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['all', 'All time']];
+const PERIODS: Record<string, string> = Object.fromEntries(PERIOD_LIST);
+const label = (s: Invoice['status']) => (s === 'Issued' ? 'Pending Payment' : s);
 
 export function BillingPage() {
   const [params, setParams] = useSearchParams();
+  const nav = useNavigate();
   const L = useLookups();
-  const invoices = useLive(() => db.invoices.toArray(), []);
-  const payments = useLive(() => db.payments.toArray(), []);
-  const packages = useLive(() => db.packages.toArray(), []);
-  const paid = useMemo(() => {
-    const m = new Map<string, number>();
-    payments?.forEach((p) => m.set(p.invoiceId, (m.get(p.invoiceId) ?? 0) + p.amount));
-    return m;
-  }, [payments]);
-  const due = (id: string, net: number) => Math.max(0, net - (paid.get(id) ?? 0));
+  const { can } = useSession();
+  const m = useMoney();
+  const [dlg, setDlg] = useState<null | 'invoice' | 'assign' | 'advance'>(null);
+  const [period, setPeriod] = useState('all');
+  const today = todayIST();
   const view = params.get('view');
-  const openInv = invoices?.find((i) => i.id === params.get('invoice'));
-  const setOpenInv = (id: string | null) => { const n = new URLSearchParams(params); if (id) n.set('invoice', id); else n.delete('invoice'); setParams(n, { replace: true }); };
-  const tab = view === 'payments' ? 'payments' : view === 'packages' ? 'packages' : 'invoices';
-  const totalNet = (invoices ?? []).reduce((a, i) => a + invoiceNet(i), 0);
-  const totalPaid = (payments ?? []).reduce((a, p) => a + p.amount, 0);
+  const tab: Tab = TABS.includes(view as Tab) ? (view as Tab) : 'invoices';
+  const set = (k: Record<string, string | null>) => { const n = new URLSearchParams(params); for (const [a, b] of Object.entries(k)) if (!b) n.delete(a); else n.set(a, b); setParams(n, { replace: true }); };
+  const util = useLive(async () => {
+    const as = (await db.packageAssignments.toArray()).filter((a) => effectiveStatus(a) === 'Active');
+    const pcts = await Promise.all(as.map(async (a) => (await utilisationOf(a)).pct));
+    return { n: as.length, avg: pcts.length ? Math.round(pcts.reduce((x, y) => x + y, 0) / pcts.length) : 0, expiring: as.filter((a) => a.validTill <= addDays(today, 14)).length };
+  }, [m]);
+  const from = period === 'all' ? '0000' : period === 'today' ? today : addDays(today, -Number(period));
+  const k = useMemo(() => {
+    if (!m) return null;
+    const inv = m.invoices.filter((i) => i.status !== 'Cancelled' && i.status !== 'Draft');
+    const inP = inv.filter((i) => i.date >= from);
+    const sum = (xs: Invoice[], f: (c: ReturnType<NonNullable<typeof m>['of']>) => number) => xs.reduce((a, i) => a + f(m.of(i)), 0);
+    const collected = m.payments.filter((p) => p.date >= from && p.amount > 0).reduce((a, p) => a + p.amount, 0) - m.refunds.filter((r) => r.status === 'Processed' && (r.processedAt ?? '').slice(0, 10) >= from).reduce((a, r) => a + r.amount, 0) + m.payments.filter((p) => p.date >= from && p.amount < 0).reduce((a, p) => a + p.amount, 0);
+    const todayCollected = m.payments.filter((p) => p.date === today && p.amount > 0).reduce((a, p) => a + p.amount, 0);
+    const rp = m.refunds.filter((r) => r.status === 'Pending Approval' || r.status === 'Approved');
+    return {
+      todayCollected, collected,
+      billed: sum(inP, (c) => c.grand),
+      outstanding: sum(inv, (c) => c.outstanding),
+      pending: inv.filter((i) => i.status === 'Issued' || i.status === 'Overdue').length,
+      overdue: inv.filter((i) => i.status === 'Overdue').length,
+      partial: inv.filter((i) => i.status === 'Partially Paid').length,
+      paid: inP.filter((i) => i.status === 'Paid').length,
+      refunds: rp.length, refundAmt: rp.reduce((a, r) => a + r.amount, 0),
+      discounts: m.invoices.filter((i) => i.pendingDiscount).length,
+    };
+  }, [m, from, today]);
+  const rows = useMemo(() => (m ? m.invoices.filter((i) => i.date >= from) : undefined), [m, from]);
+  const statusFilter = params.get('status') ?? (view === 'dues' ? 'dues' : '');
+  const kpi = (key: string, title: string, value: string | number, sub: string, cls = '', onClick?: () => void) => (
+    <button type="button" className={`bill-kpi ${cls}`} onClick={onClick} data-tour={`kpi-${key}`}>
+      <span>{title}</span><span className="bill-kpi__v">{value}</span><span className="bill-kpi__s">{sub}</span>
+    </button>
+  );
+  const goInvoices = (status: string) => set({ view: null, status });
   return (
     <ModulePage
       module="billing"
-      description="IVF packages, invoices, payments and outstanding dues per couple. A frontend demonstration — not a replacement for a production accounting system."
-      upcoming="Package editing, invoice generation and printable receipts"
-      summary={invoices && payments && <SummaryStrip items={[
-        { label: 'Invoiced (net)', value: fmtINR(totalNet) },
-        { label: 'Received', value: fmtINR(totalPaid), tone: 'var(--c-success)' },
-        { label: 'Outstanding', value: fmtINR(Math.max(0, totalNet - totalPaid)), tone: 'var(--c-warning-700)' },
-        { label: 'Open invoices', value: invoices.filter((i) => i.status === 'Issued' || i.status === 'Partially Paid').length },
-      ]} />}
+      description="Appointments, packages, estimates and invoices meet here: every rupee billed, received, allocated or refunded — each as its own record, with one calculation engine."
+      actions={<>
+        <button type="button" className="btn" disabled={!can('billing.payment')} title={!can('billing.payment') ? 'Your role cannot record payments' : 'Money received before an invoice'} onClick={() => setDlg('advance')}><Wallet aria-hidden /> Advance</button>
+        <Link to="/billing/estimates/new" className={`btn ${can('billing.invoice') ? '' : 'is-disabled'}`} onClick={(e) => !can('billing.invoice') && e.preventDefault()} title={can('billing.invoice') ? undefined : 'Billing role required'}><FilePlus2 aria-hidden /> Estimate</Link>
+        <button type="button" className="btn" disabled={!can('billing.invoice')} title={!can('billing.invoice') ? 'Billing role required' : undefined} onClick={() => setDlg('assign')}><PackagePlus aria-hidden /> Assign package</button>
+        <button type="button" className="btn btn--primary" disabled={!can('billing.invoice')} title={!can('billing.invoice') ? 'Billing role required' : undefined} onClick={() => setDlg('invoice')} data-tour="btn-new-invoice"><ReceiptText aria-hidden /> New invoice</button>
+      </>}
+      summary={k && (
+        <>
+          <div className="bill-filter">
+            <div className="segmented" role="group" aria-label="Period">{PERIOD_LIST.map(([p, l]) => <button key={p} type="button" aria-pressed={period === p} onClick={() => setPeriod(p)}>{l}</button>)}</div>
+          </div>
+          <div className="bill-kpis" data-tour="summary">
+            {kpi('today', 'Today’s collections', fmtINRShort(k.todayCollected), `${PERIODS[period].toLowerCase()}: ${fmtINRShort(k.collected)} net of refunds`, 'bill-kpi--ok', () => set({ view: 'payments' }))}
+            {kpi('billed', 'Billed', fmtINRShort(k.billed), PERIODS[period], '', () => goInvoices(''))}
+            {kpi('outstanding', 'Outstanding', fmtINRShort(k.outstanding), `${k.pending} pending · ${k.partial} partial · ${k.overdue} overdue`, 'bill-kpi--warn', () => goInvoices('dues'))}
+            {kpi('paid', 'Paid invoices', k.paid, PERIODS[period], '', () => goInvoices('Paid'))}
+            {kpi('pending', 'Pending payment', k.pending, `${k.overdue} overdue`, k.overdue ? 'bill-kpi--danger' : '', () => goInvoices('Issued'))}
+            {kpi('partial', 'Partially paid', k.partial, 'balance still due', '', () => goInvoices('Partially Paid'))}
+            {kpi('refunds', 'Refunds to action', k.refunds, money(k.refundAmt) + (k.discounts ? ` · ${k.discounts} discount approval${k.discounts > 1 ? 's' : ''}` : ''), k.refunds ? 'bill-kpi--warn' : '', () => set({ view: 'refunds' }))}
+            {kpi('util', 'Package utilisation', `${util?.avg ?? '…'}%`, `${util?.n ?? 0} active · ${util?.expiring ?? 0} expiring ≤ 14 d`, '', () => set({ view: 'packages' }))}
+          </div>
+        </>
+      )}
       activeTab={tab}
-      onTab={(k) => { const n = new URLSearchParams(params); if (k === 'invoices') n.delete('view'); else n.set('view', k); setParams(n, { replace: true }); }}
+      onTab={(key) => set({ view: key === 'invoices' ? null : key, status: null, q: null })}
       tabs={[
-        { key: 'invoices', label: 'Invoices', count: invoices?.length, content: (
-          <DataTable rows={L.ready && payments ? invoices : undefined} rowKey={(i) => i.id} onRowClick={(i) => setOpenInv(i.id)} initialSearch={params.get('q') ?? ''}
+        { key: 'invoices', label: 'Invoices', count: m?.invoices.length, content: (
+          <DataTable key={`inv-${statusFilter}-${period}`} rows={L.ready && m ? rows : undefined} rowKey={(i) => i.id} onRowClick={(i) => set({ invoice: i.id })} initialSearch={params.get('q') ?? ''}
             columns={[
-              { key: 'id', header: 'Invoice', label: 'Invoice', render: (i) => <IdChip id={i.id} />, sortValue: (i) => i.id },
-              { key: 'couple', header: 'Couple', label: 'Couple', render: (i) => (<div><div className="cell-title">{L.coupleName(i.coupleId)}</div><div className="cell-sub mono">{i.coupleId}{i.cycleId ? ` · ${i.cycleId}` : ''}</div></div>), sortValue: (i) => L.coupleName(i.coupleId) },
-              { key: 'date', header: 'Date', label: 'Date', render: (i) => fmtDate(i.date), sortValue: (i) => i.date },
-              { key: 'net', header: 'Net amount', label: 'Net amount', render: (i) => <span className="num">{fmtINR(invoiceNet(i))}</span>, sortValue: (i) => invoiceNet(i), align: 'right' },
-              { key: 'paid', header: 'Received', label: 'Received', render: (i) => <span className="num">{fmtINR(paid.get(i.id) ?? 0)}</span>, sortValue: (i) => paid.get(i.id) ?? 0, align: 'right', hideOnMobile: true },
-              { key: 'due', header: 'Outstanding', label: 'Outstanding', render: (i) => <span className="num" style={{ color: due(i.id, invoiceNet(i)) ? 'var(--c-warning-700)' : undefined, fontWeight: 500 }}>{fmtINR(due(i.id, invoiceNet(i)))}</span>, sortValue: (i) => due(i.id, invoiceNet(i)), align: 'right' },
-              { key: 'status', header: 'Status', label: 'Status', render: (i) => <StatusBadge status={i.status} />, sortValue: (i) => i.status },
+              { key: 'id', header: 'Invoice', render: (i) => <IdChip id={i.id} />, sortValue: (i) => i.id },
+              { key: 'couple', header: 'Couple', render: (i) => (<div><div className="cell-title">{L.coupleName(i.coupleId)}</div><div className="cell-sub mono">{i.coupleId}{i.cycleId ? ` · ${i.cycleId}` : ''}</div></div>), sortValue: (i) => L.coupleName(i.coupleId) },
+              { key: 'src', header: 'Source', render: (i) => <Badge tone="outline">{i.source ?? 'Manual'}</Badge>, sortValue: (i) => i.source ?? '', hideOnMobile: true },
+              { key: 'date', header: 'Date', render: (i) => fmtDate(i.date), sortValue: (i) => i.date },
+              { key: 'net', header: 'Total', render: (i) => <span className="money">{money(m!.of(i).grand)}</span>, sortValue: (i) => m!.of(i).grand, align: 'right' },
+              { key: 'paid', header: 'Received', render: (i) => <span className="money">{money(m!.of(i).netReceived)}</span>, sortValue: (i) => m!.of(i).netReceived, align: 'right', hideOnMobile: true },
+              { key: 'due', header: 'Outstanding', render: (i) => <span className="money" style={{ color: m!.of(i).outstanding ? 'var(--c-warning-700)' : undefined, fontWeight: 600 }}>{money(m!.of(i).outstanding)}</span>, sortValue: (i) => m!.of(i).outstanding, align: 'right' },
+              { key: 'status', header: 'Status', render: (i) => <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap' }}><StatusBadge status={label(i.status)} size="sm" />{i.pendingDiscount && <Badge tone="warning">Discount approval</Badge>}</span>, sortValue: (i) => i.status, csv: (i) => label(i.status) },
             ]}
-            searchText={(i) => `${i.id} ${i.coupleId} ${i.cycleId ?? ''} ${L.coupleName(i.coupleId)}`}
-            initialFilters={{ status: params.get('status') ?? (view === 'dues' ? 'dues' : '') }}
-            filters={[{ key: 'status', label: 'Status', options: [{ value: 'dues', label: 'Has outstanding' }, { value: 'open', label: 'Issued or partially paid' }, ...['Issued', 'Partially Paid', 'Paid', 'Cancelled'].map((s) => ({ value: s, label: s }))], test: (i, v) => (v === 'dues' ? due(i.id, invoiceNet(i)) > 0 : v === 'open' ? i.status === 'Issued' || i.status === 'Partially Paid' : i.status === v) }]}
+            searchText={(i) => `${i.id} ${i.coupleId} ${i.cycleId ?? ''} ${L.coupleName(i.coupleId)} ${i.sourceId ?? ''}`}
+            initialFilters={{ status: statusFilter }}
+            filters={[
+              { key: 'status', label: 'Status', options: [{ value: 'dues', label: 'Has outstanding' }, { value: 'open', label: 'Pending or partially paid' }, ...['Draft', 'Issued', 'Partially Paid', 'Overdue', 'Paid', 'Refund Pending', 'Partially Refunded', 'Refunded', 'Cancelled'].map((s) => ({ value: s, label: label(s as Invoice['status']) }))], test: (i, v) => (v === 'dues' ? m!.of(i).outstanding > 0 && i.status !== 'Cancelled' : v === 'open' ? ['Issued', 'Partially Paid', 'Overdue'].includes(i.status) : i.status === v) },
+              { key: 'src', label: 'Source', options: ['Appointment', 'Package', 'Estimate', 'Procedure', 'Manual'].map((s) => ({ value: s, label: s })), test: (i, v) => (i.source ?? 'Manual') === v },
+            ]}
             exportName="invoices" />
         ) },
-        { key: 'payments', label: 'Payments', count: payments?.length, content: (
-          <DataTable rows={L.ready ? payments : undefined} rowKey={(p) => p.id}
+        { key: 'payments', label: 'Payments', count: m?.payments.length, content: (
+          <DataTable rows={L.ready && m ? m.payments : undefined} rowKey={(p) => p.id} onRowClick={(p) => p.invoiceId && set({ invoice: p.invoiceId })}
             columns={[
-              { key: 'id', header: 'Receipt', label: 'Receipt', render: (p) => <IdChip id={p.id} />, sortValue: (p) => p.id },
-              { key: 'inv', header: 'Invoice', label: 'Invoice', render: (p) => <span className="mono">{p.invoiceId}</span>, sortValue: (p) => p.invoiceId },
-              { key: 'couple', header: 'Couple', label: 'Couple', render: (p) => L.coupleName(p.coupleId), sortValue: (p) => L.coupleName(p.coupleId) },
-              { key: 'date', header: 'Date', label: 'Date', render: (p) => fmtDate(p.date), sortValue: (p) => p.date },
-              { key: 'mode', header: 'Mode', label: 'Mode', render: (p) => <Badge tone="outline">{p.mode}</Badge>, sortValue: (p) => p.mode },
-              { key: 'ref', header: 'Reference', label: 'Reference', render: (p) => <span className="mono subtle">{p.reference}</span>, csv: (p) => p.reference, hideOnMobile: true },
-              { key: 'amt', header: 'Amount', label: 'Amount', render: (p) => <span className="num">{fmtINR(p.amount)}</span>, sortValue: (p) => p.amount, align: 'right' },
+              { key: 'id', header: 'Receipt', render: (p) => <IdChip id={p.id} />, sortValue: (p) => p.id },
+              { key: 'inv', header: 'Invoice', render: (p) => <span className="mono">{p.invoiceId || (p.advance ? 'Advance' : '—')}</span>, sortValue: (p) => p.invoiceId },
+              { key: 'couple', header: 'Couple', render: (p) => L.coupleName(p.coupleId), sortValue: (p) => L.coupleName(p.coupleId) },
+              { key: 'date', header: 'Date', render: (p) => fmtDate(p.date), sortValue: (p) => p.date },
+              { key: 'mode', header: 'Mode', render: (p) => <Badge tone="outline">{p.mode}{p.simulatedGateway ? ' · sim' : ''}</Badge>, sortValue: (p) => p.mode },
+              { key: 'ref', header: 'Reference', render: (p) => <span className="mono subtle">{p.reference}</span>, csv: (p) => p.reference, hideOnMobile: true },
+              { key: 'amt', header: 'Amount', render: (p) => <span className={`money ${p.amount < 0 ? 'money--neg' : ''}`}>{money(p.amount)}</span>, sortValue: (p) => p.amount, align: 'right' },
             ]}
-            searchText={(p) => `${p.id} ${p.invoiceId} ${p.coupleId} ${L.coupleName(p.coupleId)}`}
+            filters={[{ key: 'mode', label: 'Mode', options: ['UPI', 'Card', 'Cash', 'NEFT', 'Bank Transfer', 'Cheque', 'Payment Gateway'].map((x) => ({ value: x, label: x })), test: (p, v) => p.mode === v }, { key: 'kind', label: 'Kind', options: [{ value: 'adv', label: 'Advances' }, { value: 'neg', label: 'Legacy refunds' }], test: (p, v) => (v === 'adv' ? !!p.advance : p.amount < 0) }]}
+            searchText={(p) => `${p.id} ${p.invoiceId} ${p.coupleId} ${L.coupleName(p.coupleId)} ${p.reference}`}
             initialSearch={params.get('q') ?? ''}
             exportName="payments" />
         ) },
-        { key: 'packages', label: 'IVF packages', count: packages?.length, content: (
-          <div className="grid grid--2">
-            {(packages ?? []).map((p) => (
-              <section key={p.id} className="card package-card">
-                <div className="card__head"><h2>{p.name}</h2><TypeTag type={p.cycleType} /></div>
-                <div className="card__body" style={{ display: 'grid', gap: 12 }}>
-                  <div className="package-card__price">{fmtINR(p.price)}</div>
-                  <div className="grid grid--2" style={{ gap: 12 }}>
-                    <div><h3 className="package-card__h">Inclusions</h3><ul className="package-card__list">{p.inclusions.map((x) => <li key={x}><Check size={13} aria-hidden /> {x}</li>)}</ul></div>
-                    <div><h3 className="package-card__h">Exclusions</h3><ul className="package-card__list is-ex">{p.exclusions.map((x) => <li key={x}><Minus size={13} aria-hidden /> {x}</li>)}</ul></div>
-                  </div>
-                </div>
-              </section>
-            ))}
-          </div>
-        ) },
+        { key: 'advances', label: 'Advances', content: <AdvancesTab /> },
+        { key: 'refunds', label: 'Refunds', count: k?.refunds || undefined, content: <RefundsTab onInvoice={(id) => set({ invoice: id })} /> },
+        { key: 'packages', label: 'IVF packages', content: <PackagesTab onOpen={(id) => set({ assignment: id })} onAssign={() => setDlg('assign')} /> },
+        { key: 'estimates', label: 'Estimates', content: <EstimatesTab onOpen={(id) => nav(`/billing/estimates/${id}`)} /> },
+        { key: 'services', label: 'Service catalogue', content: <ServicesTab /> },
       ]}
     >
-      {openInv && payments && <InvoiceDrawer inv={openInv} payments={payments.filter((p) => p.invoiceId === openInv.id)} onClose={() => setOpenInv(null)} />}
+      {params.get('invoice') && <InvoiceDrawer id={params.get('invoice')!} onClose={() => set({ invoice: null })} />}
+      {params.get('assignment') && <AssignmentDrawer id={params.get('assignment')!} onClose={() => set({ assignment: null })} />}
+      {dlg === 'invoice' && <NewInvoiceDrawer onClose={() => setDlg(null)} onDone={(id) => { setDlg(null); set({ invoice: id }); }} />}
+      {dlg === 'assign' && <AssignPackageDrawer onClose={() => setDlg(null)} onDone={(a) => { setDlg(null); set({ view: 'packages', assignment: a }); }} />}
+      {dlg === 'advance' && <AdvanceDialog onClose={() => setDlg(null)} />}
     </ModulePage>
   );
 }

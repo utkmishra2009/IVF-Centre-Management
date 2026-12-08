@@ -21,7 +21,9 @@ describe('role-based access (demo)', () => {
     expect(can('receptionist', 'patient.register')).toBe(true);
     expect(can('billing', 'billing.payment')).toBe(true);
     expect(can('manager', 'billing.payment')).toBe(false);
-    expect(moduleAccess('manager', 'billing')).toBe('view');
+    expect(moduleAccess('manager', 'billing')).toBe('full');
+    expect(can('manager', 'billing.approve')).toBe(true);
+    expect(can('billing', 'billing.approve')).toBe(false);
   });
   it('every navigation item exists for the administrator', () => {
     for (const n of NAV_ITEMS) expect(moduleAccess('admin', n.key)).toBe('full');

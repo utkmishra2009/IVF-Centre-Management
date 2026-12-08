@@ -301,6 +301,20 @@ export const SCREEN_GUIDES: Record<ModuleKey | 'login', ScreenGuide> = {
     ifIncomplete: 'Not applicable.',
     terms: [],
   },
+  tasks: {
+    title: 'My Pending Tasks',
+    what: 'One work queue of everything waiting for you, generated from live records: consents to complete, scans to review, samples to analyse, embryos to observe, dues to collect.',
+    why: 'Staff should not hunt across modules to find their work. Each task opens the exact record that resolves it.',
+    department: 'All departments',
+    responsible: 'The signed-in user (role-based)',
+    information: ['Task', 'Couple and cycle', 'Priority', 'Due date', 'Department', 'Status'],
+    fields: [['Priority', 'Critical → High → Normal → Low. Critical items usually block a procedure today.'], ['Status', 'Overdue, Due today, Upcoming or Open — calculated from the due date.']],
+    afterSave: 'Tasks disappear by themselves when the underlying record is completed.',
+    next: 'Open the first Critical task.',
+    mistakes: ['Treating a task as done without completing the record — the task will remain.'],
+    ifIncomplete: 'The task stays in the queue and may escalate to an alert.',
+    terms: [],
+  },
 };
 
 /** Additional contextual-help answers for transaction screens (shown in the learn panel). */

@@ -52,6 +52,10 @@
   right: auto;
   left: calc(var(--sidebar-w) + 24px);
 }
+.guide-card.is-top {
+  top: 76px;
+  bottom: auto;
+}
 .guide-card__progress {
   height: 4px;
   background: var(--c-surface-sunken);

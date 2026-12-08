@@ -1,3 +1,4 @@
+import { calcInvoice } from '../../services/billing/calc';
 import { useMemo } from 'react';
 import { CoupleAvatar } from '../../components/ui/Graphics';
 import { UserPlus } from 'lucide-react';
@@ -69,10 +70,10 @@ function CoupleDrawer({ couple, onClose }: { couple: Couple; onClose: () => void
     ]);
     return { cycles, invoices, payments, consents, appts };
   }, [couple.id]);
-  const billed = rel?.invoices.reduce((a, i) => a + i.lines.reduce((s, l) => s + l.qty * l.rate, 0) - i.discount, 0) ?? 0;
+  const billed = rel?.invoices.reduce((a, i) => a + calcInvoice(i).grand, 0) ?? 0;
   const paid = rel?.payments.reduce((a, p) => a + p.amount, 0) ?? 0;
   return (
-    <Drawer wide title={L.coupleName(couple.id)} subtitle={<span className="mono">{couple.id} · registered {fmtDate(couple.registeredOn)}</span>} onClose={onClose}>
+    <Drawer wide title={L.coupleName(couple.id)} subtitle={<span className="mono">{couple.id} · registered {fmtDate(couple.registeredOn)}</span>} onClose={onClose} footer={<Link to={`/patients/${couple.id}`} className="btn btn--primary" data-tour="btn-open-workspace">Open Couple 360° workspace →</Link>}>
       <div className="stack">
         <SummaryStrip
           items={[

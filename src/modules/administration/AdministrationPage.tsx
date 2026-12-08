@@ -1,3 +1,4 @@
+import { ConfigPanel } from './ConfigPanel';
 import { useMemo, useState } from 'react';
 import { Check, Minus, Plus, Save } from 'lucide-react';
 import { db } from '../../data/db';
@@ -101,6 +102,7 @@ export function AdministrationPage() {
       module="administration"
       description="Users, demo roles and permissions, configurable masters and the audit trail. Role enforcement here is a browser simulation — not production-grade security."
       tabs={[
+        { key: 'config', label: 'Configuration', content: <ConfigPanel /> },
         { key: 'masters', label: 'Masters', content: <MastersEditor /> },
         { key: 'roles', label: 'Roles & permissions', content: (
           <div className="stack">

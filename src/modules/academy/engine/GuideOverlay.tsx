@@ -67,6 +67,8 @@ export function GuideOverlay() {
   const cardRef = useRef<HTMLDivElement>(null);
   const running = !!g.flow && !g.finished && !g.paused;
   const stepKey = `${g.flow?.id}:${g.index}`;
+  // Steps that work inside a large form start minimised, so the card never covers the form’s own buttons.
+  useEffect(() => { setMini(!!step?.cardAt && g.mode === 'interactive'); }, [stepKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* reset per step */
   useEffect(() => {
@@ -245,7 +247,8 @@ export function GuideOverlay() {
   const canNext = g.mode === 'auto' || step.action === 'read' || !step.action || done || missing;
   const block = running && g.mode === 'interactive' && step.action !== 'read' && !!rect && !missing;
   const r = rect ? { x: rect.x - PAD, y: rect.y - PAD, w: rect.w + PAD * 2, h: rect.h + PAD * 2 } : null;
-  const cardLeft = r && window.innerWidth >= 1024 && r.x + r.w > window.innerWidth - 440 && r.y + r.h > window.innerHeight - 380;
+  const cardLeft = step.cardAt === 'left' || (!step.cardAt && r && window.innerWidth >= 1024 && r.x + r.w > window.innerWidth - 440 && r.y + r.h > window.innerHeight - 380);
+  const cardTop = step.cardAt === 'top' && window.innerWidth >= 1024;
 
   return createPortal(
     <>
@@ -260,7 +263,7 @@ export function GuideOverlay() {
         </div>
       )}
 
-      <div ref={cardRef} className={`guide-card ${cardLeft ? 'is-left' : ''} ${mini ? 'is-mini' : ''}`} role="dialog" aria-label={`${g.flow.title} — guided ${g.mode === 'auto' ? 'demonstration' : 'walkthrough'}`}>
+      <div ref={cardRef} className={`guide-card ${cardLeft ? 'is-left' : ''} ${cardTop ? 'is-top' : ''} ${mini ? 'is-mini' : ''}`} role="dialog" aria-label={`${g.flow.title} — guided ${g.mode === 'auto' ? 'demonstration' : 'walkthrough'}`}>
         <div className="guide-card__progress" aria-hidden>
           <span style={{ width: `${pct}%` }} />
         </div>

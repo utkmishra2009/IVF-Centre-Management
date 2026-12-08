@@ -56,6 +56,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [showPw, setShowPw] = useState(false);
+  const [fails, setFails] = useState(0);
   const [authError, setAuthError] = useState<string | null>(null);
   const [forgot, setForgot] = useState(false);
   const [selectedRole, setSelectedRole] = useState<RoleId | null>(null);
@@ -72,11 +73,15 @@ export function LoginPage() {
 
   if (user) return <Navigate to="/dashboard" replace />;
 
-  const onSubmit = (v: FormValues) => {
+
+  const onSubmit = async (v: FormValues) => {
     setAuthError(null);
+    // Short, honest pause so the loading state is visible (authentication itself is simulated locally).
+    await new Promise((r) => setTimeout(r, /jsdom/i.test(navigator.userAgent) ? 0 : 450));
     const res = login(v.username, v.password, v.remember);
     if (!res.ok) {
       setAuthError(res.error);
+      setFails((n) => n + 1);
       return;
     }
     const from = (location.state as { from?: string } | null)?.from;
@@ -178,9 +183,10 @@ export function LoginPage() {
                 <CircleAlert aria-hidden /> {authError}
               </div>
             )}
-            <button type="submit" className="btn btn--primary btn--lg btn--block login__submit" disabled={isSubmitting}>
-              Sign in
+            <button type="submit" className={`btn btn--primary btn--lg btn--block login__submit ${isSubmitting ? 'is-loading' : ''}`} disabled={isSubmitting} aria-busy={isSubmitting}>
+              {isSubmitting ? <><span className="spinner spinner--light" aria-hidden /> Signing in…</> : 'Sign in'}
             </button>
+            {fails >= 3 && <p className="login__hint" role="status">Several attempts failed. Use “Forgot password?” or choose a demo role above — every demo account uses the same password.</p>}
           </form>
 
           <div className="login__creds">

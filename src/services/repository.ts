@@ -4,7 +4,7 @@
    which persist to IndexedDB and write an audit event for every change.
    ========================================================================== */
 import { db, ALL_TABLES, type TableName } from '../data/db';
-import { generateDataset, type Dataset } from '../data/seed';
+import { generateDataset, SEED_VERSION, type Dataset } from '../data/seed';
 export type { Dataset };
 import type { AuditEvent, RoleId } from '../types/entities';
 import { nowISO, todayIST } from '../utils/format';
@@ -44,7 +44,9 @@ export async function loadDataset(data: Dataset): Promise<void> {
 export async function initDatabase(): Promise<{ seeded: boolean; seedDate: string }> {
   if (await isSeeded()) {
     const rec = await db.meta.get('seedDate');
-    return { seeded: false, seedDate: rec!.value };
+    const ver = (await db.meta.get('seedVersion'))?.value;
+    if (ver === SEED_VERSION) return { seeded: false, seedDate: rec!.value };
+    // Data model upgraded (e.g. HMIS index, documents): regenerate the fictional dataset.
   }
   const today = todayIST();
   const data = generateDataset(today, DEFAULT_SEED);
@@ -60,7 +62,7 @@ async function regenerate(): Promise<Dataset> {
   return generateDataset(date, seed);
 }
 
-const COUPLE_TABLES = ['patients', 'appointments', 'assessments', 'investigations', 'cycles', 'medications', 'monitoring', 'procedures', 'semenSamples', 'oocytes', 'embryos', 'cryoItems', 'consents', 'invoices', 'payments'] as const;
+const COUPLE_TABLES = ['patients', 'appointments', 'assessments', 'investigations', 'cycles', 'medications', 'monitoring', 'procedures', 'semenSamples', 'oocytes', 'embryos', 'cryoItems', 'consents', 'invoices', 'payments', 'allocations', 'refunds', 'packageAssignments', 'estimates'] as const;
 
 /**
  * Restores every record that belongs to one couple to its seeded state,
@@ -70,8 +72,13 @@ export async function resetCouple(coupleId: string): Promise<void> {
   const data = await regenerate();
   const seedCouple = data.couples.find((c) => c.id === coupleId);
   if (!seedCouple) throw new Error(`${coupleId} is not part of the seeded dataset.`);
-  const tables = [...COUPLE_TABLES.map((t) => db.table(t)), db.couples, db.cryoMovements];
+  const tables = [...COUPLE_TABLES.map((t) => db.table(t)), db.couples, db.cryoMovements, db.packageUtilisation];
   await db.transaction('rw', tables, async () => {
+    const pkaIds = (await db.packageAssignments.where('coupleId').equals(coupleId).primaryKeys()) as string[];
+    await db.packageUtilisation.where('assignmentId').anyOf(pkaIds).delete();
+    const seedPka = new Set(data.packageAssignments.filter((a) => a.coupleId === coupleId).map((a) => a.id));
+    const seedUtil = data.packageUtilisation.filter((u) => seedPka.has(u.assignmentId));
+    if (seedUtil.length) await db.packageUtilisation.bulkPut(seedUtil);
     const itemIds = (await db.cryoItems.where('coupleId').equals(coupleId).primaryKeys()) as string[];
     await db.cryoMovements.where('itemId').anyOf(itemIds).delete();
     for (const t of COUPLE_TABLES) await db.table(t).where('coupleId').equals(coupleId).delete();
@@ -133,7 +140,7 @@ export async function nextId(prefix: string, width = 4, opts: { year?: boolean }
 }
 
 /* ---------- Audit ---------- */
-export async function writeAudit(entity: string, entityId: string, action: string, summary: string): Promise<AuditEvent> {
+export async function writeAudit(entity: string, entityId: string, action: string, summary: string, extra?: Pick<AuditEvent, 'prevStatus' | 'newStatus' | 'reason'>): Promise<AuditEvent> {
   const rec = await db.meta.get('counters');
   const counters: Record<string, number> = rec ? JSON.parse(rec.value) : {};
   counters.AUD = (counters.AUD ?? 0) + 1;
@@ -147,6 +154,7 @@ export async function writeAudit(entity: string, entityId: string, action: strin
     entityId,
     action,
     summary,
+    ...extra,
   };
   await db.audit.add(ev);
   return ev;
@@ -194,8 +202,10 @@ export interface Prefs {
   rememberedUsername: string;
   recent: { type: 'couple' | 'cycle'; id: string; label: string }[];
   branchId: string;
+  pinnedCouples: string[];
+  taskFilter?: string;
 }
-const DEFAULT_PREFS: Prefs = { sidebarCollapsed: false, demoMode: true, rememberedUsername: '', recent: [], branchId: 'ALL' };
+const DEFAULT_PREFS: Prefs = { sidebarCollapsed: false, demoMode: true, rememberedUsername: '', recent: [], branchId: 'ALL', pinnedCouples: [] };
 
 export function loadPrefs(): Prefs {
   try {
