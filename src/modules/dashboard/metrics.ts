@@ -171,7 +171,7 @@ export function computeMetrics(d: DashboardData) {
           if (x) x.n++;
           else acc.push({ cycleId: o.cycleId, coupleId: o.coupleId, n: 1 });
           return acc;
-        }, []).map((x) => ({ kind: `Fertilisation check · ${x.n} oocytes`, id: x.cycleId, coupleId: x.coupleId, to: `/embryology?cycle=${x.cycleId}` })),
+        }, []).map((x) => ({ kind: `Fertilisation check · ${x.n} oocytes`, id: x.cycleId, coupleId: x.coupleId, to: `/embryology/workbench/${x.cycleId}` })),
         ...Array.from(new Set(d.embryos.filter((e) => e.status === 'In Culture').map((e) => e.cycleId))).map((cid) => ({
           kind: `Embryo observation · ${d.embryos.filter((e) => e.cycleId === cid && e.status === 'In Culture').length} in culture`,
           id: cid,

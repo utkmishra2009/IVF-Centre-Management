@@ -15,6 +15,8 @@ export interface GuideStep {
   hint?: string;
   /** Where the coach card sits when the target is large (so it never covers the controls the user must press). */
   cardAt?: 'top' | 'left';
+  /** Switch to this role before the step (hand-over between departments inside one walkthrough). */
+  asRole?: RoleId;
   /** Journey metadata */
   stageNo?: number;
   meta?: { why?: string; department?: string; role?: string; patient?: string; screen?: string; entry?: string; output?: string; next?: string };

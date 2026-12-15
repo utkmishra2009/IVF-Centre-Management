@@ -74,6 +74,36 @@ export interface ProductConfig {
   discountLimits: Record<string, number>;
   billingRules: { refundApprovalAbove: number; invoiceDueDays: number; allowMultiplePackagesPerCycle: boolean; extensionGraceDays: number; blockClinicalOnMilestone: boolean };
   estimateRules: { validityDays: number; requireApprovalToConvertExpired: boolean };
+  /** Clinical-laboratory masters. Every grade is chosen by the embryologist; the system never grades. */
+  lab: LabConfig;
+}
+
+export interface GradeField { key: string; label: string; help: string; options: string[]; normal: string }
+export interface EmbryoGradingSystem {
+  id: string;
+  name: string;
+  /** Days this system is used for (cleavage = Day 2–3, blastocyst = Day 5–6). */
+  days: number[];
+  parts: { key: string; label: string; options: { value: string; help: string }[] }[];
+  /** How the parts are written as one grade, e.g. '{exp}{icm}{te}' → 4AB. */
+  format: string;
+  active: boolean;
+}
+export interface LabConfig {
+  oocyteFields: GradeField[];
+  oocyteOverall: { value: string; help: string }[];
+  embryoSystems: EmbryoGradingSystem[];
+  /** Development stages offered for each culture day (the first is the usual one). */
+  stagesByDay: Record<number, string[]>;
+  witnessRequired: boolean;
+  ln2DefaultThresholdPct: number;
+  renewalReminderDays: number;
+  renewalServiceCode: string;
+  freezeServiceCode: string;
+  /** Hours after trigger that OPU / IUI is usually scheduled (shown as a suggestion). */
+  triggerToOpuHours: number;
+  triggerToIuiHours: number;
+  betaHcgAfterDays: number;
 }
 
 export interface AppointmentTypeDef {
@@ -206,6 +236,47 @@ export const DEFAULT_CONFIG: ProductConfig = {
   discountLimits: { billing: 10, receptionist: 0, manager: 25, admin: 100 },
   billingRules: { refundApprovalAbove: 0, invoiceDueDays: 15, allowMultiplePackagesPerCycle: false, extensionGraceDays: 30, blockClinicalOnMilestone: false },
   estimateRules: { validityDays: 30, requireApprovalToConvertExpired: true },
+  lab: {
+    oocyteFields: [
+      { key: 'coc', label: 'Cumulus (COC)', help: 'How the cumulus cells around the egg look at pick-up.', options: ['Expanded', 'Compact', 'Sparse', 'Absent'], normal: 'Expanded' },
+      { key: 'zona', label: 'Zona pellucida', help: 'The shell around the egg.', options: ['Normal', 'Thick', 'Dark', 'Irregular'], normal: 'Normal' },
+      { key: 'ooplasm', label: 'Ooplasm', help: 'The inside of the egg.', options: ['Clear', 'Granular', 'Vacuoles', 'SER cluster', 'Dark'], normal: 'Clear' },
+      { key: 'pvs', label: 'Perivitelline space', help: 'The gap between shell and egg.', options: ['Normal', 'Large', 'Granular'], normal: 'Normal' },
+      { key: 'pb', label: 'Polar body', help: 'Small body seen in a mature egg.', options: ['Intact', 'Fragmented', 'Large', 'Not seen'], normal: 'Intact' },
+      { key: 'shape', label: 'Shape', help: 'Overall shape of the egg.', options: ['Round', 'Oval', 'Irregular'], normal: 'Round' },
+    ],
+    oocyteOverall: [
+      { value: 'Good', help: 'No or minor abnormal features' },
+      { value: 'Fair', help: 'One or two abnormal features' },
+      { value: 'Poor', help: 'Several or severe abnormal features' },
+    ],
+    embryoSystems: [
+      { id: 'ISTANBUL', name: 'Istanbul consensus (cleavage)', days: [2, 3], format: 'Grade {g}', active: true, parts: [{ key: 'g', label: 'Grade', options: [{ value: '1', help: 'Good — <10% fragments, even cells' }, { value: '2', help: 'Fair — 10–25% fragments' }, { value: '3', help: 'Poor — >25% fragments or very uneven cells' }] }] },
+      { id: 'GARDNER', name: 'Gardner (blastocyst)', days: [5, 6], format: '{exp}{icm}{te}', active: true, parts: [
+        { key: 'exp', label: 'Expansion', options: [{ value: '1', help: 'Early blastocyst' }, { value: '2', help: 'Blastocyst' }, { value: '3', help: 'Full' }, { value: '4', help: 'Expanded' }, { value: '5', help: 'Hatching' }, { value: '6', help: 'Hatched' }] },
+        { key: 'icm', label: 'Inner cell mass', options: [{ value: 'A', help: 'Many cells, tightly packed' }, { value: 'B', help: 'Several cells, loosely grouped' }, { value: 'C', help: 'Very few cells' }] },
+        { key: 'te', label: 'Trophectoderm', options: [{ value: 'A', help: 'Many cells, cohesive layer' }, { value: 'B', help: 'Few cells, loose layer' }, { value: 'C', help: 'Very few large cells' }] },
+      ] },
+      { id: 'ASEBIR', name: 'ASEBIR (all days)', days: [2, 3, 5, 6], format: 'Category {cat}', active: true, parts: [{ key: 'cat', label: 'Category', options: [{ value: 'A', help: 'Top quality' }, { value: 'B', help: 'Good quality' }, { value: 'C', help: 'Fair quality' }, { value: 'D', help: 'Poor quality' }] }] },
+      { id: 'CENTRE', name: 'Centre scale (simple)', days: [2, 3, 4, 5, 6], format: '{q}', active: true, parts: [{ key: 'q', label: 'Quality', options: [{ value: 'Good', help: 'Centre definition' }, { value: 'Fair', help: 'Centre definition' }, { value: 'Poor', help: 'Centre definition' }] }] },
+    ],
+    stagesByDay: {
+      1: ['2PN', 'Syngamy'],
+      2: ['4-cell', '2-cell', '3-cell', '5-cell', 'Arrested'],
+      3: ['8-cell', '6-cell', '7-cell', '9+ cell', 'Arrested'],
+      4: ['Morula', 'Compacting', 'Arrested'],
+      5: ['Blastocyst', 'Early blastocyst', 'Expanded blastocyst', 'Hatching blastocyst', 'Morula', 'Arrested'],
+      6: ['Expanded blastocyst', 'Blastocyst', 'Hatching blastocyst', 'Hatched blastocyst', 'Arrested'],
+    },
+    witnessRequired: true,
+    ln2DefaultThresholdPct: 35,
+    renewalReminderDays: 60,
+    renewalServiceCode: 'SRV-CRY-004',
+    freezeServiceCode: 'SRV-CRY-001',
+    triggerToOpuHours: 36,
+    triggerToIuiHours: 36,
+    betaHcgAfterDays: 14,
+  },
   clinicHours: { open: '08:00', close: '18:00', slotMin: 15 },
   requiredInvestigations: [
     { test: 'AMH', validityDays: 365, partner: 'F' },
@@ -220,6 +291,7 @@ let cache: ProductConfig = DEFAULT_CONFIG;
 export async function loadConfig(): Promise<ProductConfig> {
   const rec = await db.meta.get('config');
   cache = rec ? { ...DEFAULT_CONFIG, ...(JSON.parse(rec.value) as Partial<ProductConfig>) } : DEFAULT_CONFIG;
+  if (!cache.lab) cache = { ...cache, lab: DEFAULT_CONFIG.lab };
   return cache;
 }
 export function getConfig(): ProductConfig {

@@ -125,7 +125,13 @@ Press **Ctrl/⌘ + K** (or `/`) to search by name, phone, Couple ID, Patient ID,
 | Workflow validations | Everywhere (hard stop / warning / info) | `src/services/operations.ts`, `src/services/config.ts` |
 | My Pending Tasks & smart alerts | Sidebar → My tasks; bell | `src/services/tasks.ts`, `src/modules/tasks/TasksPage.tsx` |
 | Configuration masters | Administration → Configuration | `src/modules/administration/ConfigPanel.tsx` |
-| Test Lab (264 executable scenarios) | Demo Centre → Test Lab (suite: Clinical & lab / Front office & billing) | `src/services/testing/engine.ts`, `library.ts`, `commerce.ts` |
+| Test Lab (320 executable scenarios) | Demo Centre → Test Lab (suites: Core clinical / Clinical & lab release / Front office & billing) | `src/services/testing/engine.ts`, `library.ts`, `commerce.ts`, `labTests.ts` |
+| Cycle cockpit (next step, follicle chart, dose timeline, trigger, transfer, IUI, outcome, freeze-all) | Treatment cycles → open a cycle (`/cycles?cycle=ID`) | `src/modules/treatment-cycles/CycleCockpit.tsx`, `CycleActions.tsx`, `CycleCharts.tsx` |
+| OPU egg grading (embryologists) | Cycle → “Grade eggs” (`/embryology/opu/:cycleId`) | `src/modules/embryology/OpuGradingPage.tsx` |
+| Embryology workbench (Day 0–6) | Cycle → Lab → “Open embryo workbench” (`/embryology/workbench/:cycleId`) | `src/modules/embryology/WorkbenchPage.tsx` |
+| Tank map, LN2 log, alarms & maintenance, renewals | Cryostorage | `src/modules/cryostorage/TankViews.tsx` |
+| Lab services & masters | Administration → Configuration → Lab masters | `src/services/lab.ts`, `src/services/config.ts` (`lab`) |
+| Clinical & lab guided demos | Demo Centre → F · Clinical & lab | `src/modules/academy/engine/flows.ts` |
 | Appointments (day / week / month / list, queue, check-in) | Appointments | `src/modules/appointments/`, `src/services/scheduling.ts` |
 | 6-step booking & walk-ins | Appointments → Book appointment / Walk-in (`/appointments/book`) | `src/modules/appointments/BookAppointmentPage.tsx` |
 | Billing dashboard, invoices, payments, advances, refunds, service catalogue | Billing | `src/modules/billing/`, `src/services/billing/service.ts`, `calc.ts` |

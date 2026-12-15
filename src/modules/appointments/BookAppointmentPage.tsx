@@ -70,8 +70,12 @@ export function BookAppointmentPage() {
     if (!walkIn || !doctorId) return;
     const s = scheduleOf(doctorId);
     if (!s) return;
-    const now = Math.max(toMin(nowHHMM()), toMin(s.start));
-    setTime(toHHMM(Math.min(now, toMin(s.end) - (def?.durationMin ?? 15))));
+    const dur = def?.durationMin ?? 15;
+    let now = Math.max(toMin(nowHHMM()), toMin(s.start));
+    // A walk-in who arrives during the doctor's break is queued for when the break ends.
+    const brk = s.breaks.find((b) => now < toMin(b.end) && now + dur > toMin(b.start));
+    if (brk) now = toMin(brk.end);
+    setTime(toHHMM(Math.min(now, toMin(s.end) - dur)));
   }, [walkIn, doctorId, def]);
   useEffect(() => { if (input) void checkSlot(input).then(setErrs); else setErrs([]); }, [JSON.stringify(input)]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (couple && svcCode) void coverage(couple.id, svcCode, date, cycleId || null).then(setCov); else setCov(null); }, [couple, svcCode, date, cycleId]);
@@ -181,7 +185,7 @@ export function BookAppointmentPage() {
                 <div className="stack">
                   <h2 className="wizard__h">{walkIn ? 'Today’s queue' : 'Date and time'}</h2>
                   {walkIn ? (
-                    <p>Walk-ins join <strong>{L.userName(doctorId)}</strong>’s queue now ({time ? fmtTime(time) : '—'}), outside slot capacity.</p>
+                    <p>Walk-ins join <strong>{L.userName(doctorId)}</strong>’s queue {time && toMin(time) > toMin(nowHHMM()) + 1 ? <>for <strong>{fmtTime(time)}</strong> — the doctor is on a break until then</> : <>now ({time ? fmtTime(time) : '—'})</>}, outside slot capacity.</p>
                   ) : (
                     <>
                       <label className="field" style={{ maxWidth: 220 }}><span className="field__label">Date</span><input type="date" className="input" value={date} min={todayIST()} onChange={(e) => setDate(e.target.value)} data-tour="book-date" /></label>

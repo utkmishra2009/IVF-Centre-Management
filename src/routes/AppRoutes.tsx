@@ -15,6 +15,8 @@ import { CyclesPage } from '../modules/treatment-cycles/CyclesPage';
 import { MonitoringPage } from '../modules/follicular-monitoring/MonitoringPage';
 import { ProceduresPage } from '../modules/procedures/ProceduresPage';
 import { EmbryologyPage } from '../modules/embryology/EmbryologyPage';
+import { OpuGradingPage } from '../modules/embryology/OpuGradingPage';
+import { WorkbenchPage } from '../modules/embryology/WorkbenchPage';
 import { AndrologyPage } from '../modules/andrology/AndrologyPage';
 import { CryostoragePage } from '../modules/cryostorage/CryostoragePage';
 import { CompliancePage } from '../modules/compliance/CompliancePage';
@@ -86,6 +88,8 @@ export function AppRoutes() {
         <Route path="appointments/book" element={<Guard module="appointments"><BookAppointmentPage /></Guard>} />
         <Route path="billing/estimates/new" element={<Guard module="billing"><EstimateWizard /></Guard>} />
         <Route path="billing/estimates/:id" element={<Guard module="billing"><EstimateDetail /></Guard>} />
+        <Route path="embryology/opu/:cycleId" element={<Guard module="embryology"><OpuGradingPage /></Guard>} />
+        <Route path="embryology/workbench/:cycleId" element={<Guard module="embryology"><WorkbenchPage /></Guard>} />
         <Route path="tasks" element={<Guard module="tasks"><TasksPage /></Guard>} />
         <Route path="academy/lesson/:id" element={<Guard module="academy"><LessonPage /></Guard>} />
         <Route path="academy/final" element={<Guard module="academy"><FinalAssessmentPage /></Guard>} />

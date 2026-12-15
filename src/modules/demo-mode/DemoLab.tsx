@@ -2,9 +2,9 @@
    scenario Test Lab, and the integration simulator. */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Activity, Building2, CalendarPlus, CheckCheck, CircleX, Download, FlaskConical, Footprints, IndianRupee, MonitorPlay, PackagePlus, Pause, Play, Printer, ReceiptText, RotateCcw, Search, Sparkles, Undo2, Users, X } from 'lucide-react';
+import { Activity, Baby, Bell, Building2, CalendarPlus, Egg, Grid3x3, LineChart, Microscope, Snowflake, Syringe, TestTubes, CheckCheck, CircleX, Download, FlaskConical, Footprints, IndianRupee, MonitorPlay, PackagePlus, Pause, Play, Printer, ReceiptText, RotateCcw, Search, Sparkles, Undo2, Users, X } from 'lucide-react';
 import { TESTS } from '../../services/testing/library';
-import { clearRuns, COMMERCE_MODULES, isRunning, readRuns, runMany, runTest, type TestCase, type TestRun, type TestType } from '../../services/testing/engine';
+import { clearRuns, COMMERCE_MODULES, LAB_MODULES, isRunning, readRuns, runMany, runTest, type TestCase, type TestRun, type TestType } from '../../services/testing/engine';
 import { SIM_SYSTEMS, getSimMode, readIntegrationLog, setSimMode, IntegrationError, type SimMode, type SimSystem } from '../../services/integrations/simulation';
 import { hmis } from '../../services/integrations/hmis';
 import { lisFetchResults, paymentGatewayCharge, risFetchReport, sendMessage, artRegistrySubmit } from '../../services/integrations/systems';
@@ -53,6 +53,9 @@ const PRESENTER_NOTES = [
   { title: 'Packages without double charging', purpose: 'Included services are recorded as utilisation; excluded ones need explicit confirmation; the same visit is never billed twice.', show: ['Billing → Assign package (compare)', 'Book a follow-up in the package cycle → “Package covered”', 'Try “Collect fee” → blocked', 'Charge anaesthesia → confirmation'], tests: ['CBL-003', 'CBL-004', 'PKU-003', 'INT-104'] },
   { title: 'Money that adds up', purpose: 'One calculation engine for every total; partial payments, advances, discounts with approval limits and refunds are separate records.', show: ['Invoice → partial payment → balance', 'Discount above your limit → approval', 'Cancel a paid visit → refund → approve → process'], tests: ['PAY-001', 'DSW-003', 'RFD-001', 'INT-107'] },
   { title: 'Treatment cost estimates', purpose: 'A transparent A4 estimate with ranges, versions and controlled conversion — accepting it never bills anyone.', show: ['Billing → Estimate (6 steps, live summary)', 'Download the real PDF', 'Acknowledge → Convert selected items', 'Revise → see changes highlighted'], tests: ['EST-001', 'EST-009', 'EST-011', 'EST-007'] },
+  { title: 'One screen per cycle', purpose: 'The cycle cockpit says, in plain words, the single next step and who does it — charts, doses, lab and outcome are one tab away.', show: ['Open Ishita & Varun’s cycle → “Review scan”', 'Medication tab → tap today’s dose square', 'Couple 4 → “Record trigger” → OPU booked'], tests: ['TC-MON-003', 'TC-MON-004', 'TC-MED-001'] },
+  { title: 'Eggs and embryos, witnessed', purpose: 'Egg grading and daily embryo grading use the centre’s masters; every critical step names a second person.', show: ['Swati & Gaurav → Grade eggs (tap to change maturity)', 'Workbench → Record Day N for all', 'Plan → Freeze at the suggested position'], tests: ['TC-OOC-001', 'TC-WB-003', 'TC-WIT-001', 'TC-WB-010'] },
+  { title: 'Tanks that ask for attention', purpose: 'LN2 gauges, alarms and maintenance surface as tasks; a refill clears the alarm; renewals bill in one step.', show: ['Cryostorage → Tank B alarm → Log refill', 'Tank map → search a couple', 'Renewals → Renew & bill'], tests: ['TC-TNK-001', 'TC-TNK-004', 'TC-REN-001'] },
   { title: 'Safety validations', purpose: 'Hard stops prevent unsafe actions; warnings are recorded; configuration decides which is which.', show: ['Complete an OPU without consent', 'Change a rule to Warning in Configuration'], tests: ['TC-CYC-004', 'TC-CYC-003', 'TC-CRY-013'] },
 ];
 
@@ -63,6 +66,19 @@ const COMMERCE_TOURS = [
   { id: 'tutorial-estimate', icon: ReceiptText },
   { id: 'tutorial-refund', icon: Undo2 },
   { id: 'tutorial-payment', icon: IndianRupee },
+];
+
+const CLINICAL_LAB_TOURS = [
+  { id: 'tutorial-opu-grading', icon: Egg },
+  { id: 'tutorial-embryo-day', icon: Microscope },
+  { id: 'tutorial-embryo-plan', icon: Snowflake },
+  { id: 'tutorial-trigger', icon: LineChart },
+  { id: 'tutorial-cycle-review', icon: Activity },
+  { id: 'tutorial-iui', icon: TestTubes },
+  { id: 'tutorial-ln2', icon: Bell },
+  { id: 'tutorial-tank-map', icon: Grid3x3 },
+  { id: 'tutorial-renewal', icon: ReceiptText },
+  { id: 'tutorial-outcome', icon: Baby },
 ];
 
 export function DemoOverview({ onTab }: { onTab: (t: string) => void }) {
@@ -142,6 +158,23 @@ export function DemoOverview({ onTab }: { onTab: (t: string) => void }) {
         </div>
       </section>
 
+      <section className="card" data-tour="demo-clinical-lab">
+        <div className="card__head"><div><h2>F · Clinical &amp; lab</h2><p className="subtle" style={{ fontSize: 12 }}>Egg grading, embryo workbench, trigger, IUI, tanks and storage renewal — each walkthrough switches to the right role and restores its couple first, so it can be repeated.</p></div>
+          <button type="button" className="btn btn--sm" onClick={() => onTab('tests&suite=lab')}><Syringe aria-hidden /> {TESTS.filter((t) => LAB_MODULES.includes(t.module)).length} scenarios</button></div>
+        <div className="dept-grid">
+          {CLINICAL_LAB_TOURS.map((d) => {
+            const f = flows.tutorials.find((t) => t.id === d.id);
+            return f ? (
+              <button key={d.id} type="button" className="dept" onClick={() => void g.start(d.id, mode === 'presenter' ? 'auto' : 'interactive')} data-tour={`demo-${d.id}`}>
+                <d.icon aria-hidden />
+                <strong>{f.title}</strong>
+                <span>{f.summary}</span>
+              </button>
+            ) : null;
+          })}
+        </div>
+      </section>
+
       <section className="card">
         <div className="card__head"><div><h2>C · Scenario library</h2><p className="subtle" style={{ fontSize: 12 }}>Clinical scenarios open real records; the Test Lab checks expected vs actual outcomes.</p></div></div>
         <div className="lib-grid">
@@ -184,12 +217,12 @@ export function TestLab({ initialType, initialCase, initialSuite }: { initialTyp
   const toast = useToast();
   const runs = useRuns();
   const [mod, setMod] = useState('');
-  const [suite, setSuite] = useState<'all' | 'clinical' | 'commerce'>(initialSuite === 'commerce' || initialSuite === 'clinical' ? initialSuite : 'all');
+  const [suite, setSuite] = useState<'all' | 'clinical' | 'lab' | 'commerce'>(initialSuite === 'commerce' || initialSuite === 'clinical' || initialSuite === 'lab' ? initialSuite : 'all');
   const [type, setType] = useState(initialType ?? '');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(initialCase ?? null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const inSuite = (t: TestCase) => suite === 'all' || (suite === 'commerce') === COMMERCE_MODULES.includes(t.module);
+  const inSuite = (t: TestCase) => suite === 'all' || (suite === 'commerce' ? COMMERCE_MODULES.includes(t.module) : suite === 'lab' ? LAB_MODULES.includes(t.module) : !COMMERCE_MODULES.includes(t.module) && !LAB_MODULES.includes(t.module));
   const modules = Array.from(new Set(TESTS.filter(inSuite).map((t) => t.module)));
   const view = TESTS.filter((t) => inSuite(t) && (!mod || t.module === mod) && (!type || t.type === type) && (!q || `${t.id} ${t.title} ${t.department}`.toLowerCase().includes(q.toLowerCase())));
   const last = (id: string) => runs[id]?.[0];
@@ -230,7 +263,7 @@ export function TestLab({ initialType, initialCase, initialSuite }: { initialTyp
       <section className="card">
         <div className="card__head"><h2>Module coverage</h2>
           <div className="segmented" role="group" aria-label="Suite" data-tour="test-suite">
-            {([['all', 'All'], ['clinical', 'Clinical & lab'], ['commerce', 'Front office & billing']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={suite === k} onClick={() => { setSuite(k); setMod(''); }}>{l}</button>)}
+            {([['all', 'All'], ['clinical', 'Core clinical'], ['lab', 'Clinical & lab release'], ['commerce', 'Front office & billing']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={suite === k} onClick={() => { setSuite(k); setMod(''); }}>{l}</button>)}
           </div>
         </div>
         <div className="modcov">

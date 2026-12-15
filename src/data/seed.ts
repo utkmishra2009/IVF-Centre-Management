@@ -1,4 +1,5 @@
 import { enrichBilling } from './billingSeed';
+import { enrichLab } from './labSeed';
 import type { Estimate, PackageAssignment, PackageUtilisation, PaymentAllocation, Refund, ServiceItem } from '../types/entities';
 import { buildDocuments, buildHmis } from './hmisSeed';
 import type { DocumentRecord, HmisPatient } from '../types/entities';
@@ -60,7 +61,7 @@ import {
   USERS,
 } from './reference';
 
-export const SEED_VERSION = '3';
+export const SEED_VERSION = '4';
 
 export interface Dataset {
   users: typeof USERS;
@@ -98,6 +99,10 @@ export interface Dataset {
   packageAssignments: PackageAssignment[];
   packageUtilisation: PackageUtilisation[];
   estimates: Estimate[];
+  witnessEvents: import('../types/entities').WitnessEvent[];
+  ln2Log: import('../types/entities').Ln2Reading[];
+  tankAlarms: import('../types/entities').TankAlarm[];
+  tankMaintenance: import('../types/entities').TankMaintenance[];
 }
 
 /* ---------- deterministic PRNG ---------- */
@@ -260,6 +265,10 @@ export function generateDataset(today: string, seed = 20261208): Dataset {
     packageAssignments: [],
     packageUtilisation: [],
     estimates: [],
+    witnessEvents: [],
+    ln2Log: [],
+    tankAlarms: [],
+    tankMaintenance: [],
   };
 
   const audit = (at: string, userId: string, entity: string, entityId: string, action: string, summary: string) => {
@@ -1460,6 +1469,7 @@ export function generateDataset(today: string, seed = 20261208): Dataset {
   counters.PAT = 100 + out.patients.length;
   counters.UHID = out.patients.length;
   out.patients.forEach((p) => (p.hmisSource = 'Existing HMIS'));
+  Object.assign(counters, enrichLab(out, today).counters);
   Object.assign(counters, enrichBilling(out, today).counters);
   out.hmis = buildHmis(out.patients, today);
   out.documents = buildDocuments(out).map((x, i) => ({ ...x, id: `DOC-${yy}-${pad(i + 1, 4)}` }));

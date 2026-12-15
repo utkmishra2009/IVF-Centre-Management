@@ -323,7 +323,7 @@ export const SCENARIOS: Scenario[] = [
       next: 'Pregnancy test about 14 days later.',
     },
     tour: [
-      { title: 'A cycle linked to an earlier one', body: 'See “Linked from cycle”: the embryo came from the couple’s previous ICSI cycle.', route: '/cycles?cycle={cycle:D5}', target: 'drawer', action: 'read' },
+      { title: 'A cycle linked to an earlier one', body: 'See “Linked from cycle”: the embryo came from the couple’s previous ICSI cycle.', route: '/cycles?cycle={cycle:D5}', target: 'cycle-cockpit', action: 'read' },
     ],
   },
   {
@@ -380,7 +380,7 @@ export const SCENARIOS: Scenario[] = [
     id: 'S12',
     kind: 'primary',
     title: 'IUI treatment',
-    summary: 'Ovulation induction is under way; the IUI is booked in two days.',
+    summary: 'Trigger was given yesterday; the IUI is booked for today — andrology prepares the sample, then the specialist inseminates.',
     couple: 8,
     cycleKey: 'A8',
     treatment: 'IUI',
@@ -424,7 +424,7 @@ export const SCENARIOS: Scenario[] = [
       ifFails: 'Missing results stay “pending” — the system never fills them in.',
       next: 'Ongoing antenatal care outside the IVF centre.',
     },
-    tour: [{ title: 'Milestones, one by one', body: 'See the outcome section: each milestone has its own value.', route: '/cycles?cycle={cycle:P2}', target: 'cycle-outcome', action: 'read' }],
+    tour: [{ title: 'Milestones, one by one', body: 'See the outcome section: each milestone has its own value.', route: '/cycles?cycle={cycle:P2}&tab=outcome', target: 'cycle-outcome', action: 'read' }],
   },
   {
     id: 'S14',
@@ -478,10 +478,10 @@ export const SCENARIOS: Scenario[] = [
   },
 
   /* ----------------------------- EXCEPTIONS ---------------------------- */
-  { id: 'E01', kind: 'exception', title: 'Cycle on hold', summary: 'Stimulation paused until thyroid levels are optimised.', couple: 15, cycleKey: 'H1', treatment: 'ICSI', department: 'Reproductive Medicine', role: 'specialist', open: '/cycles?cycle={cycle:H1}', tour: [{ title: 'Cycle on hold', body: 'The hold reason is documented; the cycle stays visible but does not progress.', route: '/cycles?cycle={cycle:H1}', target: 'drawer', action: 'read' }] },
+  { id: 'E01', kind: 'exception', title: 'Cycle on hold', summary: 'Stimulation paused until thyroid levels are optimised.', couple: 15, cycleKey: 'H1', treatment: 'ICSI', department: 'Reproductive Medicine', role: 'specialist', open: '/cycles?cycle={cycle:H1}', tour: [{ title: 'Cycle on hold', body: 'The hold reason is documented; the cycle stays visible but does not progress.', route: '/cycles?cycle={cycle:H1}', target: 'cycle-cockpit', action: 'read' }] },
   { id: 'E02', kind: 'exception', title: 'Missed appointment', summary: 'Patient did not attend yesterday’s assessment (No Show).', couple: 24, treatment: 'Assessment', department: 'Front Office', role: 'receptionist', open: '/appointments?q={couple:24}', tour: [{ title: 'No Show', body: 'The front desk sees this and reschedules.', route: '/appointments?q={couple:24}', target: 'table', action: 'read' }] },
   { id: 'E03', kind: 'exception', title: 'Overdue follow-up', summary: 'A post-cancellation follow-up is four days overdue.', couple: 17, treatment: 'IVF (cancelled)', department: 'Front Office', role: 'receptionist', open: '/appointments?view=overdue', tour: [{ title: 'Overdue', body: 'Scheduled visits in the past that were never completed are flagged as overdue.', route: '/appointments?view=overdue', target: 'table', action: 'read' }] },
-  { id: 'E04', kind: 'exception', title: 'Pending medication administration', summary: 'Today’s injections are not yet recorded; one dose was missed two days ago.', couple: 2, cycleKey: 'A2', treatment: 'IVF', department: 'Nursing', role: 'nurse', open: '/cycles?cycle={cycle:A2}', tour: [{ title: 'Medication record', body: 'Pending and missed doses are visible in the cycle’s medication section.', route: '/cycles?cycle={cycle:A2}', target: 'cycle-meds', action: 'read' }] },
+  { id: 'E04', kind: 'exception', title: 'Pending medication administration', summary: 'Today’s injections are not yet recorded; one dose was missed two days ago.', couple: 2, cycleKey: 'A2', treatment: 'IVF', department: 'Nursing', role: 'nurse', open: '/cycles?cycle={cycle:A2}', tour: [{ title: 'Medication record', body: 'Pending and missed doses are visible in the cycle’s medication section.', route: '/cycles?cycle={cycle:A2}&tab=meds', target: 'cycle-meds', action: 'read' }] },
   { id: 'E05', kind: 'exception', title: 'Missing consent', summary: 'FET in six days, but the transfer consent is not yet signed.', couple: 9, cycleKey: 'A9', treatment: 'FET', department: 'Reproductive Medicine', role: 'specialist', open: '/compliance?q={cycle:A9}', tour: [{ title: 'Consent pending', body: 'The procedure cannot be completed until this consent is signed and verified.', route: '/compliance?q={cycle:A9}', target: 'table', action: 'read' }] },
   { id: 'E06', kind: 'exception', title: 'Pending embryologist authorisation', summary: 'Discard of arrested embryos requested; awaiting senior authorisation.', couple: 6, cycleKey: 'A6', treatment: 'ICSI', department: 'Embryology Laboratory', role: 'embryologist', open: '/embryology?cycle={cycle:A6}&status=Arrested', tour: [{ title: 'Awaiting authorisation', body: 'A second, senior person must authorise any disposition.', route: '/embryology?cycle={cycle:A6}&status=Arrested', target: 'table', action: 'read' }] },
   { id: 'E07', kind: 'exception', title: 'Incomplete clinical documentation', summary: 'A draft assessment and an unreviewed scan.', couple: 20, treatment: 'Assessment', department: 'Reproductive Medicine', role: 'specialist', open: '/clinical?q={couple:20}', tour: [{ title: 'Drafts are not final', body: 'Draft notes are flagged until finalised.', route: '/clinical?q={couple:20}', target: 'table', action: 'read' }] },

@@ -30,6 +30,7 @@ import {
 import { useGuide } from './guide';
 import { useUi } from '../../../store/ui';
 import { flowTitle } from './flows';
+import { useSession } from '../../../store/session';
 
 interface Rect {
   x: number;
@@ -50,6 +51,7 @@ function isVisible(el: HTMLElement): boolean {
 
 export function GuideOverlay() {
   const g = useGuide();
+  const session = useSession();
   const navigate = useNavigate();
   const location = useLocation();
   const { setMobileNavOpen, closeLearn } = useUi();
@@ -83,6 +85,13 @@ export function GuideOverlay() {
     if (step && step.target !== 'learn-panel') closeLearn();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stepKey]);
+
+  /* hand over to another role for this step */
+  useEffect(() => {
+    if (!step?.asRole || g.paused || g.finished || step.asRole === session.role) return;
+    session.switchRole(step.asRole);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stepKey, g.paused]);
 
   /* navigate to the step's screen */
   useEffect(() => {

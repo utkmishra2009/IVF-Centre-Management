@@ -1,6 +1,6 @@
 # Implementation checklist
 
-Last updated: **08-Dec-2026** · Batch 1 + IVF Academy + Demo Data engine + UX polish + Master Enhancement + **Appointments, Billing, Packages & Estimation release**
+Last updated: **14-Dec-2026** · Batch 1 + IVF Academy + Demo Data engine + UX polish + Master Enhancement + Appointments, Billing, Packages & Estimation + **Clinical & Lab release**
 
 Legend: ✅ done · 🟡 live register (real, linked data; full entry forms in the batch shown) · ⏳ scheduled · 🔌 simulated / mock
 
@@ -9,11 +9,9 @@ Legend: ✅ done · 🟡 live register (real, linked data; full entry forms in t
 | Item | Result |
 | --- | --- |
 | `npm run build` (tsc strict + Vite) | ✅ success |
-| `npm test` | ✅ 9 files · 49 tests passing — including the scenario suite, which executes all **264** Test Lab scenarios (149 clinical + 115 appointment / billing / package / estimate) and verifies the demo data is unchanged afterwards |
-| Browser walkthrough of every guided flow (Playwright, production build) | ✅ 57 / 57 flows complete — journey (23 stages), 13 tutorials with real transactions (incl. booking, walk-in, check-in, package assignment, estimate, refund approval), 8 role tours, 30 scenario demos, 5 library demos; no console errors |
-| End-to-end UI script (booking → walk-in → check-in → estimate → real PDF download → convert → package assignment) | ✅ all steps; PDF verified as a genuine `%PDF` file |
-| Self-running journey (auto mode, fast) | ✅ all 23 stages, 77 s, no missing targets |
-| Route sweep | ✅ 506 route-views (8 roles × 46 routes at 1366 px + 375 / 1024 / 1920 px, incl. all new appointment / billing / estimate screens) — no console errors, no horizontal overflow, no empty pages; element-level overflow check on 13 new mobile screens clean |
+| `npm test` | ✅ 10 files · 50 tests passing — including the scenario suite, which executes all **320** Test Lab scenarios (149 core clinical + 115 appointment / billing / package / estimate + 56 clinical & lab) and verifies the demo data is unchanged afterwards |
+| Browser walkthrough of every guided flow (Playwright, production build) | ✅ 67 / 67 flows complete — journey (23 stages), 23 tutorials with real transactions (incl. egg grading → insemination, culture day, plan & freeze, trigger, cycle review, IUI hand-over andrology → specialist, LN2 refill, renew & bill, outcome), 8 role tours, 30 scenario demos, 5 library demos; no console errors |
+| Route sweep | ✅ 682 route-views (8 roles × 62 routes at 1366 px + 375 / 1024 / 1920 px, incl. cycle cockpit tabs, OPU grading, workbench, tank map / LN2 / alarms / renewals, lab masters) — no console errors, no empty pages; horizontal overflow found on the dose timeline and workbench grid at 375 / 1024 px was fixed and re-checked |
 
 ## Batch status
 
@@ -25,13 +23,50 @@ Legend: ✅ done · 🟡 live register (real, linked data; full entry forms in t
 | — | **Demo Data & Scenario Simulation Engine** (separate brief) | ✅ |
 | — | **Master Enhancement** (HMIS integration, Couple 360°, journey, consents, Demo Centre testing, configuration) | ✅ phases 1–7 — see below |
 | — | **Appointments, Billing, Packages & Billing Estimation** (two briefs) | ✅ phases A–F — see below |
+| — | **Clinical & Lab** (oocyte grading, embryology workbench, IUI, cryo tanks, cycles & monitoring) | ✅ phases L1–L6 — see below |
 | 2 | Patient & couple editing, clinical assessment forms | ⏳ (registration, full appointment management already live) |
-| 3 | Cycle creation & stage completion, medication orders, monitoring entry, procedure documentation | ⏳ (scan review + dose recording already live) |
-| 4 | Oocyte grid, day-wise observation entry, grading forms | ⏳ (fertilisation check + disposition authorisation already live) |
-| 5 | Tank map, freeze / move / thaw entry, consent templates editor | ⏳ (consent sign + verify already live) |
+| 3 | Cycle creation & stage completion, medication orders, monitoring entry, procedure documentation | ✅ cycle cockpit: prescribe, scans, review, trigger, transfer, IUI, hold / resume / cancel / freeze-all / close, outcomes |
+| 4 | Oocyte grid, day-wise observation entry, grading forms | ✅ OPU grading wizard + embryology workbench |
+| 5 | Tank map, freeze / move / thaw entry, consent templates editor | ✅ tank map, LN2 log, alarms, maintenance, renewals, freeze / move / thaw (template text editor still ⏳) |
 | 6 | Package master editing UI, report builder | ⏳ (invoices, payments, refunds, packages, estimates, real PDF already live) |
 | 8 | Final QA, code-splitting, Slate deployment | ⏳ |
 
+
+## Clinical & Lab release — phase report (14-Dec-2026)
+
+Design goal: one obvious next step per screen, pre-filled normal values, bulk entry, plain language, the role that does each step named on the button, and every critical step witnessed.
+
+### Phase L1 — Data & masters
+- ✅ Dexie v4: `witnessEvents`, `ln2Log`, `tankAlarms`, `tankMaintenance`; oocyte grading, structured embryo grade parts, trigger, freeze-all, pregnancy milestones / loss, IUI and transfer details, embryo plan, tank LN2 level / capacity / threshold
+- ✅ Lab masters (Administration → Configuration → **Lab masters**): oocyte feature options + normal value, embryo grading systems (Istanbul, Gardner, ASEBIR, centre scale — switch on/off), stages per culture day, witness rule, LN2 threshold, renewal window, trigger → OPU / IUI hours, beta-hCG day
+- ✅ Services in `src/services/lab.ts` (all validated, permission-checked, audited); deterministic seed states for every workflow (`src/data/labSeed.ts`)
+
+### Phase L2 — Cycles & monitoring (cycle cockpit, `/cycles?cycle=ID`)
+- ✅ Stage rail + **one “Next step” card** in plain words with the responsible role and a single primary button; disabled buttons say who does the step
+- ✅ Follicle chart (left / right ovary dots + leading-follicle line, hover read-out), endometrium trend, scan log
+- ✅ Drug-dose timeline — tap a due dose square to record it (overdue doses can be marked missed)
+- ✅ Prescribe (dose written by the clinician, never calculated; duplicates blocked), add scan (FET: lining only; one scan per day), review with phrase starters, trigger (books OPU / IUI ~36 h later), hold / resume / cancel with reasons, convert to freeze-all, close cycle
+- ✅ Outcome: beta-hCG → clinical scan (sacs / heartbeats) → ongoing → birth, or pregnancy loss; each milestone separately, nothing predicted
+
+### Phase L3 — Oocyte grading & embryology workbench
+- ✅ OPU grading wizard (`/embryology/opu/:cycleId`, embryologists only): tap-to-change maturity tiles with “All mature”, quality grid pre-set to normal (non-normal highlighted), overall grade pre-filled from the master definition and overridable, witness, count must equal the OPU record; correction with reason until insemination
+- ✅ Workbench (`/embryology/workbench/:cycleId`): Day 0–6 strip, “due now” task, insemination (usable eggs pre-selected, sample–couple check), Day-1 check (“Mark all 2PN, then change the exceptions”), one form per culture day for all embryos, day grid, Transfer / Freeze / Culture plan, freeze at the suggested free position, discard request (second-person authorisation unchanged)
+
+### Phase L4 — IUI
+- ✅ Trigger → andrology prepares the sample in one form (receive + analyse + prepare, label witnessed) → specialist records the IUI (sample match witnessed, volume / catheter / ease) → follow-up with beta-hCG due date
+
+### Phase L5 — Cryo & tanks (Cryostorage)
+- ✅ Tank cards with LN2 gauges (threshold line), occupancy, alarm and overdue-maintenance tags
+- ✅ Tank map: canister × goblet × position, colour by material, renewal-due ring, audit-flag outline, search lights positions, tap for details and witnessed Move
+- ✅ LN2 log with trend chart; refill / level check (auto-raises and auto-clears Low LN2 alarm); alarms acknowledge → resolve; maintenance tasks complete and reschedule; tank out of service blocked while it holds material
+- ✅ Renewals: days left, consent status, **Renew & bill** in one step (needs signed renewal consent; one invoice per period)
+- ✅ Tasks / alerts: egg grading due, tank maintenance overdue, tank alarms and renewals now open the exact tab; lab tasks open the workbench
+
+### Phase L6 — Demo Centre, tests, QA
+- ✅ 56 new executable scenarios (Test Lab suite “Clinical & lab release”): Oocyte Grading 10, Embryology Workbench 12, Witnessing 4, IUI 5, Cycle Monitoring 8, Cycle Outcome 5, Cryo Tanks 8, Storage Renewal 4 — positive, negative, boundary and role-based
+- ✅ Demo Centre section **F · Clinical & lab**: 10 guided walkthroughs with real transactions (egg grading → insemination, culture day, plan & freeze, trigger, cycle review, IUI across andrology → specialist, LN2 alarm, tank map, renew & bill, outcome); each switches role (step-level hand-over supported) and restores its couple first
+- ✅ Presenter notes for the cockpit, lab and tanks
+- ✅ Workflow fix found in QA: a walk-in arriving during the doctor’s break is queued for the end of the break instead of being refused
 
 ## Appointments, Billing, Packages & Estimation — phase report (08-Dec-2026)
 
@@ -199,9 +234,11 @@ Legend: ✅ done · 🟡 live register (real, linked data; full entry forms in t
 
 ## Live transactions (validated, permission-checked, audited)
 
-Register couple (with duplicate prevention) · book / confirm / check in / start / complete / reschedule / cancel / no-show / walk-in · collect / waive fee · invoices, payments, advances, allocations, discounts, refunds · package assign / utilise / extend / hold / close / cancel · estimates (create, generate, share, acknowledge, revise, convert) · scan review with documented decision · record medication dose · fertilisation check (creates embryos for 2PN only) · two-person disposition authorisation · consent sign + verify (unblocks procedure) · record payment (balance-checked) · master configuration
+Register couple (with duplicate prevention) · prescribe · scans (incl. FET lining) · trigger · OPU egg grading · insemination · culture-day grading · embryo plan · freeze at suggested position · transfer (fresh / FET) · thaw with label scan · IUI sample prep + insemination · freeze-all · hold / resume / cancel / close cycle · pregnancy milestones · LN2 log · tank alarms & maintenance · storage move · renew & bill · book / confirm / check in / start / complete / reschedule / cancel / no-show / walk-in · collect / waive fee · invoices, payments, advances, allocations, discounts, refunds · package assign / utilise / extend / hold / close / cancel · estimates (create, generate, share, acknowledge, revise, convert) · scan review with documented decision · record medication dose · fertilisation check (creates embryos for 2PN only) · two-person disposition authorisation · consent sign + verify (unblocks procedure) · record payment (balance-checked) · master configuration
 
 ## Known limitations
+
+- **Clinical & Lab release:** grading masters, stage lists, the overall-grade pre-fill (count of non-normal features), trigger → OPU / IUI timing, beta-hCG day and LN2 thresholds are illustrative demo values — validate with the embryology lead and IVF specialists. Tank levels and alarms are entered by staff (no sensor / probe integration). Witnessing is a recorded second person, not an RFID / barcode witnessing system. Andrology rebuild, sperm donor bank, egg donation and surrogacy are not part of this release.
 
 - **HMIS, LIS, RIS, payment gateway, messaging and ART registry are simulated.** Items needing real integration: HMIS patient search / demographics / UHID issue / write-back (`HmisAdapter`), LIS results, RIS reports, payment gateway, SMS/WhatsApp provider, ART registry submission format.
 - **Needs IVF-specialist validation:** journey stages, stage evidence rules, investigation validity periods, every rule in the validation master, alert rules, the MII/2PN checks, consent-to-stage mapping.

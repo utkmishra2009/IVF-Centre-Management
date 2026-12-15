@@ -1,5 +1,8 @@
 import { useSearchParams } from 'react-router-dom';
-import { Lock, TriangleAlert } from 'lucide-react';
+import { Lock } from 'lucide-react';
+import { AlarmsPanel, Ln2Panel, RenewalsPanel, TankMap } from './TankViews';
+import { useConfig } from '../../services/config';
+import { maintenanceStatus } from '../../services/lab';
 import { db } from '../../data/db';
 import { useLive } from '../../hooks/useLive';
 import { useLookups } from '../../hooks/useLookups';
@@ -8,39 +11,28 @@ import { ModulePage } from '../../components/data/Register';
 import { Badge, StatusBadge } from '../../components/ui/Badge';
 import { IdChip } from '../../components/ui/IdChip';
 import { Term } from '../../components/ui/Term';
-import { fmtDate, fmtDateTime } from '../../utils/format';
+import { addDays, fmtDate, fmtDateTime, todayIST } from '../../utils/format';
 import type { CryostorageLocation } from '../../types/entities';
 
 const loc = (l?: CryostorageLocation) => (l ? `${l.tankId} / C${l.canister} / G${l.goblet} / P${l.position}` : '—');
 
 export function CryostoragePage() {
   const [params] = useSearchParams();
+  const cfg = useConfig();
+  const alarms = useLive(() => db.tankAlarms.toArray(), []);
+  const maint = useLive(() => db.tankMaintenance.toArray(), []);
   const L = useLookups();
   const items = useLive(() => db.cryoItems.toArray(), []);
   const moves = useLive(() => db.cryoMovements.orderBy('at').reverse().toArray(), []);
   const tanks = useLive(() => db.cryoTanks.toArray(), []);
+  const soon = addDays(todayIST(), cfg.lab.renewalReminderDays);
+  const renewals = items?.filter((i) => i.status === 'Stored' && i.storageValidTill <= soon).length ?? 0;
   return (
     <ModulePage
       module="cryostorage"
       description={<>Inventory of <Term k="Cryopreservation">cryopreserved</Term> embryos, oocytes and sperm by exact location: Centre → Laboratory → Tank → Canister → Goblet → Position. Stored material cannot be deleted — only moved or disposed with authorisation.</>}
-      upcoming="Visual tank map, tank configuration and freeze / move / thaw entry forms"
-      summary={items && tanks && (
-        <div className="tanks" data-tour="summary">
-          {tanks.map((t) => {
-            const cap = t.canisters * t.gobletsPerCanister * t.positionsPerGoblet;
-            const used = items.filter((i) => i.location.tankId === t.id && i.status === 'Stored').length;
-            return (
-              <div key={t.id} className={`tank ${t.status === 'Alert' ? 'is-alert' : ''}`}>
-                <div className="tank__head"><strong>{t.name}</strong><StatusBadge status={t.status === 'Alert' ? 'Alert' : 'Active'} /></div>
-                <div className="tank__meter" aria-label={`${used} of ${cap} positions used`}><span style={{ width: `${(used / cap) * 100}%` }} /></div>
-                <span className="subtle" style={{ fontSize: 12 }}>{used} of {cap} positions · LN2 filled {fmtDate(t.lastLN2FillDate)}</span>
-                {t.alertNote && <span className="tank__alert"><TriangleAlert size={14} aria-hidden /> {t.alertNote}</span>}
-              </div>
-            );
-          })}
-        </div>
-      )}
       tabs={[
+        { key: 'map', label: 'Tank map', content: tanks && items && alarms && maint ? <TankMap key={params.get('tank') ?? ''} tanks={tanks} items={items} alarms={alarms} maint={maint} initialTank={params.get('tank')} /> : null },
         { key: 'inv', label: 'Inventory', count: items?.length, content: (
           <DataTable rows={L.ready ? items : undefined} rowKey={(i) => i.id}
             columns={[
@@ -66,6 +58,9 @@ export function CryostoragePage() {
             toolbar={<span className="badge badge--outline"><Lock size={12} /> Delete disabled — audited dispositions only</span>}
             exportName="cryostorage-inventory" />
         ) },
+        { key: 'ln2', label: 'LN2 log', content: tanks ? <Ln2Panel tanks={tanks} /> : null },
+        { key: 'alarms', label: 'Alarms & maintenance', count: (alarms?.filter((a) => a.status !== 'Resolved').length || 0) + (maint?.filter((m) => maintenanceStatus(m) === 'Overdue').length || 0) || undefined, content: tanks ? <AlarmsPanel tanks={tanks} /> : null },
+        { key: 'renewals', label: 'Renewals', count: renewals || undefined, content: <RenewalsPanel /> },
         { key: 'moves', label: 'Movement history', count: moves?.length, content: (
           <DataTable rows={L.ready ? moves : undefined} rowKey={(m) => m.id}
             columns={[

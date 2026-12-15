@@ -22,7 +22,7 @@ import type { Embryo } from '../../types/entities';
 const latest = (e: Embryo) => e.observations[e.observations.length - 1];
 const RESULTS: FertilisationResult[] = ['2PN', '1PN', '3PN', '0PN', 'Degenerated'];
 
-function FertilisationDrawer({ cycleId, oocytes, onClose }: { cycleId: string; oocytes: Oocyte[]; onClose: () => void }) {
+export function FertilisationDrawer({ cycleId, oocytes, onClose }: { cycleId: string; oocytes: Oocyte[]; onClose: () => void }) {
   const toast = useToast();
   const [res, setRes] = useState<Record<string, FertilisationResult>>({});
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +66,7 @@ function FertilisationDrawer({ cycleId, oocytes, onClose }: { cycleId: string; o
       <div className="stack" data-tour="form-fert">
         <p className="muted">Record what you observe for every oocyte. Only 2PN oocytes become embryos — the system never creates embryos that were not observed.</p>
         {error && <div className="callout callout--danger" role="alert">{error}</div>}
+        <div><button type="button" className="btn btn--sm" onClick={() => setRes(Object.fromEntries(oocytes.map((o) => [o.id, '2PN' as FertilisationResult])))} data-tour="btn-all-2pn">Mark all 2PN, then change the exceptions</button></div>
         <ul className="fert-list">
           {oocytes.map((o) => (
             <li key={o.id}>

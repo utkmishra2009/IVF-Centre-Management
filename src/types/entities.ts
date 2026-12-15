@@ -285,6 +285,10 @@ export interface TreatmentCycle {
   currentStage: StageKey;
   stages: CycleStage[];
   cancelReason?: string;
+  /** Trigger given (drug and time as administered — the clinician decides, the system records). */
+  trigger?: { drug: string; dose: string; at: ISODateTime; byUserId: string; decidedById: string };
+  /** Fresh transfer cancelled and all usable embryos frozen. */
+  freezeAll?: { reason: string; at: ISODateTime; byUserId: string };
   outcome?: {
     betaHcgDate?: ISODate;
     betaHcgValue?: number;
@@ -294,6 +298,13 @@ export interface TreatmentCycle {
     ongoingPregnancy?: 'Confirmed' | 'Not confirmed' | 'Pending' | 'Not applicable';
     liveBirth?: 'Recorded' | 'Not recorded' | 'Not applicable';
     outcomeNote?: string;
+    clinicalPregnancyDate?: ISODate;
+    gestationalSacs?: number;
+    fetalHeartbeats?: number;
+    ongoingDate?: ISODate;
+    liveBirthDate?: ISODate;
+    babies?: number;
+    pregnancyLoss?: { date: ISODate; kind: 'Biochemical' | 'Miscarriage' | 'Ectopic' | 'Other'; note?: string };
   };
   notes: string;
   scenario?: string; // demo label for alternative pathways
@@ -375,6 +386,10 @@ export interface Procedure {
   notes: string;
   consentIds: string[];
   consentVerified: boolean;
+  /** IUI specifics: which prepared sample was inseminated. */
+  iui?: { sampleId: string; volumeMl: number; catheter: string; ease: 'Easy' | 'Moderate' | 'Difficult'; witnessId: string };
+  /** Embryo transfer specifics. */
+  transfer?: { embryoIds: string[]; catheter: string; ease: 'Easy' | 'Moderate' | 'Difficult'; witnessId: string };
 }
 
 /* ---------- Laboratory ---------- */
@@ -417,6 +432,64 @@ export interface Oocyte {
   embryologistId: string;
   remarks: string;
   disposition?: 'Inseminated' | 'Vitrified' | 'Discarded' | 'Not used';
+  /** Morphology features from the centre's oocyte-grading master — recorded by the embryologist, never computed. */
+  grading?: OocyteGrading;
+}
+
+export interface OocyteGrading {
+  features: Record<string, string>; // field key → option, e.g. { coc: 'Expanded', zona: 'Normal' }
+  overall: string; // overall grade chosen by the embryologist from the master scale
+  notes?: string;
+  gradedById: string;
+  gradedAt: ISODateTime;
+}
+
+/** Two-person check at a critical laboratory step (who did it, who witnessed it). */
+export interface WitnessEvent {
+  id: string; // WIT-26-00001
+  cycleId: string | null;
+  coupleId: string;
+  step: 'OPU dish labelling' | 'Sperm–oocyte match' | 'Embryo transfer' | 'Embryo freezing' | 'Thaw' | 'IUI sample match' | 'Disposition';
+  byUserId: string;
+  witnessId: string;
+  at: ISODateTime;
+  reference: string;
+  note?: string;
+}
+
+/* ---------- Tanks ---------- */
+export interface Ln2Reading {
+  id: string;
+  tankId: string;
+  at: ISODateTime;
+  levelPct: number; // level after the action
+  litresAdded: number; // 0 = level check only
+  byUserId: string;
+  note?: string;
+}
+export interface TankAlarm {
+  id: string;
+  tankId: string;
+  raisedAt: ISODateTime;
+  type: 'Low LN2' | 'Temperature rise' | 'Lid open' | 'Sensor fault' | 'Power';
+  severity: 'Critical' | 'Warning';
+  detail: string;
+  status: 'Open' | 'Acknowledged' | 'Resolved';
+  acknowledgedById?: string;
+  acknowledgedAt?: ISODateTime;
+  resolvedById?: string;
+  resolvedAt?: ISODateTime;
+  action?: string;
+}
+export interface TankMaintenance {
+  id: string;
+  tankId: string;
+  kind: 'Vacuum / insulation check' | 'Sensor calibration' | 'Physical inventory audit' | 'Neck & lid inspection' | 'Cleaning';
+  due: ISODate;
+  status: 'Scheduled' | 'Done' | 'Overdue';
+  doneOn?: ISODate;
+  byUserId?: string;
+  findings?: string;
 }
 
 export interface EmbryoDayObservation {
@@ -426,6 +499,9 @@ export interface EmbryoDayObservation {
   cellCount?: number;
   fragmentationPct?: number;
   grade?: string; // from selected grading master — entered by embryologist
+  /** Which grading system the grade uses, and its components (e.g. expansion 4, ICM A, TE B). */
+  gradingSystemId?: string;
+  gradeParts?: Record<string, string>;
   observations: string;
   embryologistId: string;
   imageName?: string;
@@ -457,6 +533,8 @@ export interface Embryo {
   dispositions: EmbryoDisposition[];
   /** A disposition requested by an embryologist and awaiting authorisation. */
   pendingDisposition?: { type: EmbryoDisposition['type']; requestedById: string; at: ISODateTime; reason: string };
+  /** Plan agreed by clinician and embryologist (selection) — recorded, never suggested by the system. */
+  plan?: 'Transfer' | 'Freeze' | 'Discard' | 'Culture';
 }
 
 /* ---------- Cryostorage ---------- */
@@ -472,6 +550,11 @@ export interface CryoTank {
   lastLN2FillDate: ISODate;
   status: 'In service' | 'Maintenance' | 'Alert';
   alertNote?: string;
+  /** Current LN2 level (% of full) from the last reading. */
+  ln2LevelPct?: number;
+  capacityLitres?: number;
+  /** Below this % the tank raises a Low LN2 alarm. */
+  refillThresholdPct?: number;
 }
 
 export interface CryostorageLocation {
@@ -622,7 +705,7 @@ export interface Invoice {
   status: 'Draft' | 'Issued' | 'Partially Paid' | 'Paid' | 'Overdue' | 'Cancelled' | 'Refund Pending' | 'Partially Refunded' | 'Refunded' | 'Adjusted';
   createdById: string;
   patientId?: string | null;
-  source?: 'Appointment' | 'Consultation' | 'Procedure' | 'Investigation' | 'Cycle' | 'Package' | 'Manual' | 'Estimate';
+  source?: 'Appointment' | 'Consultation' | 'Procedure' | 'Investigation' | 'Cycle' | 'Package' | 'Manual' | 'Estimate' | 'Cryostorage';
   sourceId?: string;
   estimateId?: string;
   packageAssignmentId?: string;

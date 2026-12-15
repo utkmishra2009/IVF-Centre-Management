@@ -94,7 +94,8 @@ export async function runValidation(): Promise<CheckResult[]> {
     if (frozen !== stored) countIssues.push({ record: y.id, description: `${frozen} embryos marked Frozen but ${stored} embryos in storage`, suggestion: 'Reconcile laboratory and cryostorage records.' });
     const opu = procedures.find((p) => p.cycleId === y.id && p.type === 'OPU' && p.status === 'Completed');
     const n = oocytes.filter((o) => o.cycleId === y.id).length;
-    if (opu && opu.oocytesRetrieved !== undefined && opu.oocytesRetrieved !== n) countIssues.push({ record: y.id, description: `OPU recorded ${opu.oocytesRetrieved} oocytes but ${n} oocyte records exist`, suggestion: 'Reconcile the OPU note with the oocyte records.' });
+    const awaitingGrading = n === 0 && y.status === 'Active' && y.stages.some((s) => s.key === 'opu' && s.status !== 'Completed');
+    if (opu && opu.oocytesRetrieved !== undefined && opu.oocytesRetrieved !== n && !awaitingGrading) countIssues.push({ record: y.id, description: `OPU recorded ${opu.oocytesRetrieved} oocytes but ${n} oocyte records exist`, suggestion: 'Reconcile the OPU note with the oocyte records.' });
   });
   check('V10', 'Embryo and oocyte inventory counts are consistent', cycles.length, countIssues);
 

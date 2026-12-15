@@ -23,7 +23,7 @@ export function ConfigPanel() {
   const { can } = useSession();
   const toast = useToast();
   const [cfg, setCfg] = useState<ProductConfig>(live);
-  const [sec, setSec] = useState<'stages' | 'mapping' | 'templates' | 'rules' | 'alerts' | 'scheduling'>('mapping');
+  const [sec, setSec] = useState<'stages' | 'mapping' | 'templates' | 'rules' | 'alerts' | 'scheduling' | 'lab'>('mapping');
   const [reset, setReset] = useState(false);
   useEffect(() => setCfg(live), [live]);
   const dirty = JSON.stringify(cfg) !== JSON.stringify(live);
@@ -39,7 +39,7 @@ export function ConfigPanel() {
       <div className="callout callout--warning"><TriangleAlert aria-hidden /><span>Clinical rules, consent mapping and templates are <strong>illustrative demo configuration</strong>. Every rule must be validated by IVF specialists and, for consents, legal advisers before production use.</span></div>
       <div className="config__bar">
         <div className="segmented" role="tablist" aria-label="Configuration area">
-          {([['mapping', 'Consent mapping'], ['templates', 'Consent templates'], ['stages', 'Journey stages'], ['rules', 'Workflow validations'], ['alerts', 'Alert rules'], ['scheduling', 'Scheduling & investigations']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-pressed={sec === k} aria-selected={sec === k} onClick={() => setSec(k)}>{l}</button>)}
+          {([['mapping', 'Consent mapping'], ['templates', 'Consent templates'], ['stages', 'Journey stages'], ['rules', 'Workflow validations'], ['alerts', 'Alert rules'], ['scheduling', 'Scheduling & investigations'], ['lab', 'Lab masters']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-pressed={sec === k} aria-selected={sec === k} onClick={() => setSec(k)}>{l}</button>)}
         </div>
         <span style={{ flex: 1 }} />
         {editable && <button type="button" className="btn btn--sm" onClick={() => setReset(true)}><RotateCcw aria-hidden /> Defaults</button>}
@@ -155,6 +155,43 @@ export function ConfigPanel() {
           </section>
         </div>
       )}
+      {sec === 'lab' && (
+        <div className="stack" data-tour="lab-masters">
+          <div className="grid grid--2">
+            <section className="card">
+              <div className="card__head"><div><h2>Egg (oocyte) grading master</h2><p className="subtle" style={{ fontSize: 12 }}>Options offered on the OPU grading screen. The first-listed “normal” value is pre-selected, so staff change only what differs. One option per line.</p></div></div>
+              <ul className="cfg-list">{cfg.lab.oocyteFields.map((f, i) => (
+                <li key={f.key} style={{ alignItems: 'flex-start' }}>
+                  <div style={{ flex: 1 }}><strong>{f.label}</strong><span>{f.help}</span></div>
+                  <label className="cfg-param">Options<textarea className="textarea" rows={3} style={{ minHeight: 0, width: 170, fontSize: 12 }} disabled={!editable} value={f.options.join('\n')} onChange={(e) => { const options = e.target.value.split('\n').map((x) => x.trim()).filter(Boolean); setCfg({ ...cfg, lab: { ...cfg.lab, oocyteFields: cfg.lab.oocyteFields.map((x, j) => (j === i ? { ...x, options, normal: options.includes(x.normal) ? x.normal : options[0] ?? '' } : x)) } }); }} /></label>
+                  <label className="cfg-param">Normal<select className="select select--sm" disabled={!editable} value={f.normal} onChange={(e) => setCfg({ ...cfg, lab: { ...cfg.lab, oocyteFields: cfg.lab.oocyteFields.map((x, j) => (j === i ? { ...x, normal: e.target.value } : x)) } })}>{f.options.map((o) => <option key={o}>{o}</option>)}</select></label>
+                </li>
+              ))}</ul>
+            </section>
+            <section className="card">
+              <div className="card__head"><div><h2>Embryo grading systems</h2><p className="subtle" style={{ fontSize: 12 }}>Systems offered on the workbench for each culture day. Switch off those your laboratory does not use.</p></div></div>
+              <ul className="cfg-list">{cfg.lab.embryoSystems.map((g, i) => (
+                <li key={g.id}>
+                  <div style={{ flex: 1 }}><strong>{g.name}</strong><span>Days {g.days.join(', ')} · {g.parts.map((p) => `${p.label}: ${p.options.map((o) => o.value).join('/')}`).join(' · ')} · written as “{g.format}”</span></div>
+                  <Switch on={g.active} label={`${g.name} active`} onChange={(v) => editable && setCfg({ ...cfg, lab: { ...cfg.lab, embryoSystems: cfg.lab.embryoSystems.map((x, j) => (j === i ? { ...x, active: v } : x)) } })} />
+                </li>
+              ))}</ul>
+            </section>
+          </div>
+          <section className="card">
+            <div className="card__head"><h2>Laboratory &amp; storage rules</h2></div>
+            <ul className="cfg-list">
+              <li><div style={{ flex: 1 }}><strong>Witness required for critical lab steps</strong><span>OPU dish labelling, sperm–egg match, transfer, freezing, thaw, IUI sample check (R-WITNESS).</span></div><Switch on={cfg.lab.witnessRequired} label="Witness required" onChange={(v) => editable && setCfg({ ...cfg, lab: { ...cfg.lab, witnessRequired: v } })} /></li>
+              <li><div style={{ flex: 1 }}><strong>LN2 refill threshold (default)</strong><span>Below this level a Low LN2 alarm is raised automatically.</span></div><label className="cfg-param">%<input type="number" className="input input--sm" min={5} max={90} value={cfg.lab.ln2DefaultThresholdPct} disabled={!editable} onChange={(e) => setCfg({ ...cfg, lab: { ...cfg.lab, ln2DefaultThresholdPct: Number(e.target.value) } })} /></label></li>
+              <li><div style={{ flex: 1 }}><strong>Storage renewal reminder</strong><span>Items expiring within this window appear under Renewals and in My tasks.</span></div><label className="cfg-param">Days<input type="number" className="input input--sm" min={7} max={365} value={cfg.lab.renewalReminderDays} disabled={!editable} onChange={(e) => setCfg({ ...cfg, lab: { ...cfg.lab, renewalReminderDays: Number(e.target.value) } })} /></label></li>
+              <li><div style={{ flex: 1 }}><strong>Trigger → egg pick-up</strong><span>Used to book the OPU automatically when the trigger is recorded.</span></div><label className="cfg-param">Hours<input type="number" className="input input--sm" min={24} max={48} value={cfg.lab.triggerToOpuHours} disabled={!editable} onChange={(e) => setCfg({ ...cfg, lab: { ...cfg.lab, triggerToOpuHours: Number(e.target.value) } })} /></label></li>
+              <li><div style={{ flex: 1 }}><strong>Trigger → IUI</strong><span>Used to book the IUI automatically.</span></div><label className="cfg-param">Hours<input type="number" className="input input--sm" min={12} max={48} value={cfg.lab.triggerToIuiHours} disabled={!editable} onChange={(e) => setCfg({ ...cfg, lab: { ...cfg.lab, triggerToIuiHours: Number(e.target.value) } })} /></label></li>
+              <li><div style={{ flex: 1 }}><strong>Pregnancy test after transfer / IUI</strong><span>Shown as the due date on the cycle’s outcome tab.</span></div><label className="cfg-param">Days<input type="number" className="input input--sm" min={9} max={21} value={cfg.lab.betaHcgAfterDays} disabled={!editable} onChange={(e) => setCfg({ ...cfg, lab: { ...cfg.lab, betaHcgAfterDays: Number(e.target.value) } })} /></label></li>
+            </ul>
+          </section>
+        </div>
+      )}
+
       {reset && <ConfirmDialog title="Restore default configuration?" message="Every master on this page returns to the shipped demo defaults. Records are not changed." confirmLabel="Restore defaults" onClose={() => setReset(false)} onConfirm={async () => { await resetConfig(); setCfg(DEFAULT_CONFIG); setReset(false); toast.success('Defaults restored'); }} />}
     </div>
   );

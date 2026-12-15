@@ -16,9 +16,13 @@ import type { RoleId } from '../../types/entities';
 export type TestType = 'Positive' | 'Negative' | 'Boundary' | 'Exception' | 'Integration' | 'Role-based';
 export type TestModule = 'Registration' | 'Appointments' | 'Clinical' | 'Treatment cycle' | 'Laboratory' | 'Cryostorage' | 'Consent' | 'Billing' | 'Integration' | 'Access'
   | 'Appointment Booking' | 'Doctor Scheduling' | 'Check-in & Queue' | 'Reschedule & Cancel' | 'Walk-in' | 'Consultation Billing' | 'Invoice Management' | 'Partial & Advance Payments'
-  | 'Refunds' | 'Discounts & Waivers' | 'Package Assignment' | 'Package Utilisation' | 'Package Expiry' | 'Package Cancellation' | 'Integrated Workflows' | 'Billing Estimation';
+  | 'Refunds' | 'Discounts & Waivers' | 'Package Assignment' | 'Package Utilisation' | 'Package Expiry' | 'Package Cancellation' | 'Integrated Workflows' | 'Billing Estimation'
+  | 'Oocyte Grading' | 'Embryology Workbench' | 'Witnessing' | 'IUI' | 'Cycle Monitoring' | 'Cycle Outcome' | 'Cryo Tanks' | 'Storage Renewal';
 /** Modules added by the appointment / billing / package / estimate release (grouped as one suite in the Test Lab). */
 export const COMMERCE_MODULES: TestModule[] = ['Appointment Booking', 'Doctor Scheduling', 'Check-in & Queue', 'Reschedule & Cancel', 'Walk-in', 'Consultation Billing', 'Invoice Management', 'Partial & Advance Payments', 'Refunds', 'Discounts & Waivers', 'Package Assignment', 'Package Utilisation', 'Package Expiry', 'Package Cancellation', 'Integrated Workflows', 'Billing Estimation'];
+
+/** Modules added by the Clinical & Lab release. */
+export const LAB_MODULES: TestModule[] = ['Oocyte Grading', 'Embryology Workbench', 'Witnessing', 'IUI', 'Cycle Monitoring', 'Cycle Outcome', 'Cryo Tanks', 'Storage Renewal'];
 
 export interface Outcome {
   pass: boolean;

@@ -78,6 +78,10 @@ export class IvfDatabase extends Dexie {
   packageAssignments!: Table<PackageAssignment, string>;
   packageUtilisation!: Table<PackageUtilisation, string>;
   estimates!: Table<Estimate, string>;
+  witnessEvents!: Table<import('../types/entities').WitnessEvent, string>;
+  ln2Log!: Table<import('../types/entities').Ln2Reading, string>;
+  tankAlarms!: Table<import('../types/entities').TankAlarm, string>;
+  tankMaintenance!: Table<import('../types/entities').TankMaintenance, string>;
 
   constructor(name = 'sofscript-ivf-demo') {
     super(name);
@@ -124,6 +128,13 @@ export class IvfDatabase extends Dexie {
       packageUtilisation: 'id, assignmentId, serviceCode, sourceId, cycleId',
       estimates: 'id, rootId, coupleId, cycleId, status',
     });
+    // v4 — clinical & laboratory release: witnessing, tank LN2 log, alarms, maintenance
+    this.version(4).stores({
+      witnessEvents: 'id, cycleId, coupleId, step, at',
+      ln2Log: 'id, tankId, at',
+      tankAlarms: 'id, tankId, status, raisedAt',
+      tankMaintenance: 'id, tankId, status, due',
+    });
   }
 }
 
@@ -165,6 +176,10 @@ export const ALL_TABLES = [
   'packageAssignments',
   'packageUtilisation',
   'estimates',
+  'witnessEvents',
+  'ln2Log',
+  'tankAlarms',
+  'tankMaintenance',
 ] as const;
 
 export type TableName = (typeof ALL_TABLES)[number];

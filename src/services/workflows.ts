@@ -24,6 +24,20 @@ export type ActionType =
   | 'appointment.booked'
   | 'package.assigned'
   | 'estimate.generated'
+  | 'lab.oocytes'
+  | 'lab.embryo'
+  | 'procedure.completed'
+  | 'cycle.trigger'
+  | 'scan.recorded'
+  | 'tank.updated'
+  | 'lab.inseminated'
+  | 'lab.planned'
+  | 'lab.frozen'
+  | 'iui.sample'
+  | 'storage.renewed'
+  | 'medication.prescribed'
+  | 'cycle.thawed'
+  | 'outcome.recorded'
   | 'refund.approved';
 
 export function emitAction(type: ActionType, id: string) {

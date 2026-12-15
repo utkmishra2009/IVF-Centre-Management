@@ -14,6 +14,7 @@ import { effectiveStatus } from './consents';
 import { TEMPLATE_BY_ID } from '../data/consentTemplates';
 import { USERS } from '../data/reference';
 import { addDays, diffDays, nowISO, todayIST } from '../utils/format';
+import { emitAction } from './workflows';
 import type { ClinicalAssessment, CryoItem, CryostorageLocation, CycleType, Embryo, EmbryoDayObservation, Investigation, IvfPackage, MonitoringVisit, Oocyte, SemenSample, StageKey, TreatmentCycle } from '../types/entities';
 
 const need = (a: Action) => {
@@ -177,6 +178,11 @@ async function stageEvidence(c: TreatmentCycle, key: StageKey): Promise<Finding[
 
 export async function completeStage(cycleId: string, key: StageKey, note: string): Promise<Finding[]> {
   need('cycle.advance');
+  return advanceStage(cycleId, key, note);
+}
+
+/** Stage completion after the caller has checked its own permission (used by guided lab / IUI steps). Evidence rules still apply. */
+export async function advanceStage(cycleId: string, key: StageKey, note: string): Promise<Finding[]> {
   const c = await db.cycles.get(cycleId);
   if (!c) throw new Error('Cycle not found.');
   if (c.status !== 'Active') throw new Error(`The cycle is ${c.status}; stages can only be completed while it is Active.`);
@@ -201,6 +207,7 @@ export async function recordOutcome(cycleId: string, result: 'Positive' | 'Negat
   if (!hadTransfer) throw new Error('A pregnancy test is recorded only after a completed transfer or insemination.');
   await db.cycles.update(cycleId, { outcome: { ...c.outcome, betaHcgDate: date, betaHcgValue: value ?? undefined, betaHcgResult: result, clinicalPregnancy: result === 'Positive' ? 'Pending' : 'Not confirmed' }, updatedAt: nowISO() });
   await writeAudit('Cycle', cycleId, 'Outcome recorded', `Beta-hCG ${result}${value != null ? ` (${value} mIU/mL)` : ''} — recorded, not predicted`);
+  emitAction('outcome.recorded', cycleId);
 }
 
 export async function closeCycle(cycleId: string, summary: string): Promise<void> {
@@ -217,20 +224,23 @@ export async function closeCycle(cycleId: string, summary: string): Promise<void
 }
 
 /* ===================================================== Monitoring */
-export async function recordMonitoringVisit(i: { cycleId: string; cycleDay: number; left: number[]; right: number[]; endometriumMm: number; remarks?: string }): Promise<string> {
+export async function recordMonitoringVisit(i: { cycleId: string; cycleDay: number; left: number[]; right: number[]; endometriumMm: number; remarks?: string; estradiol?: number; lh?: number; progesterone?: number }): Promise<string> {
   need('monitoring.record');
   const c = await db.cycles.get(i.cycleId);
   if (!c) throw new Error('Cycle not found.');
   if (c.status !== 'Active') throw new Error(`Cannot record a scan for a ${c.status} cycle.`);
-  if (c.type === 'FET') throw new Error('Follicular monitoring does not apply to a FET cycle in this pathway.');
+  if (c.type === 'FET' && (i.left.length || i.right.length)) throw new Error('A frozen-transfer cycle records the endometrium only — leave the follicle fields empty.');
   if (!Number.isFinite(i.cycleDay) || i.cycleDay < 1 || i.cycleDay > 40) throw new Error('Cycle day must be between 1 and 40.');
   const all = [...i.left, ...i.right];
   if (all.some((x) => !Number.isFinite(x) || x < 2 || x > 40)) throw new Error('Follicle sizes must be between 2 and 40 mm.');
   if (!Number.isFinite(i.endometriumMm) || i.endometriumMm <= 0 || i.endometriumMm > 25) throw new Error('Endometrial thickness is required (1–25 mm).');
   const id = await nextId('MON', 5);
-  const v: MonitoringVisit = { id, cycleId: c.id, coupleId: c.coupleId, patientId: c.femaleId, date: todayIST(), cycleDay: i.cycleDay, leftFollicles: i.left, rightFollicles: i.right, endometriumMm: i.endometriumMm, remarks: i.remarks ?? '', recordedById: getActor().userId, reviewStatus: 'Pending Review' };
+  for (const [k, v, max] of [['Estradiol', i.estradiol, 20000], ['LH', i.lh, 200], ['Progesterone', i.progesterone, 100]] as const) if (v != null && (!Number.isFinite(v) || v < 0 || v > max)) throw new Error(`${k} value is outside the accepted range (0–${max}).`);
+  if ((await db.monitoring.where('cycleId').equals(c.id).toArray()).some((m) => m.date === todayIST())) throw new Error('A scan is already recorded for this cycle today — open it instead of adding a duplicate.');
+  const v: MonitoringVisit = { id, cycleId: c.id, coupleId: c.coupleId, patientId: c.femaleId, date: todayIST(), cycleDay: i.cycleDay, leftFollicles: i.left, rightFollicles: i.right, endometriumMm: i.endometriumMm, estradiol: i.estradiol, lh: i.lh, progesterone: i.progesterone, remarks: i.remarks ?? '', recordedById: getActor().userId, reviewStatus: 'Pending Review' };
   await db.monitoring.add(v);
   await writeAudit('Monitoring', id, 'Recorded', `Scan CD${i.cycleDay}: ${all.length} follicles, ET ${i.endometriumMm} mm`, { newStatus: 'Pending Review' });
+  emitAction('scan.recorded', id);
   return id;
 }
 

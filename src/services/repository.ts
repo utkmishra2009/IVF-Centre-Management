@@ -62,7 +62,7 @@ async function regenerate(): Promise<Dataset> {
   return generateDataset(date, seed);
 }
 
-const COUPLE_TABLES = ['patients', 'appointments', 'assessments', 'investigations', 'cycles', 'medications', 'monitoring', 'procedures', 'semenSamples', 'oocytes', 'embryos', 'cryoItems', 'consents', 'invoices', 'payments', 'allocations', 'refunds', 'packageAssignments', 'estimates'] as const;
+const COUPLE_TABLES = ['patients', 'appointments', 'assessments', 'investigations', 'cycles', 'medications', 'monitoring', 'procedures', 'semenSamples', 'oocytes', 'embryos', 'cryoItems', 'consents', 'invoices', 'payments', 'allocations', 'refunds', 'packageAssignments', 'estimates', 'witnessEvents'] as const;
 
 /**
  * Restores every record that belongs to one couple to its seeded state,
