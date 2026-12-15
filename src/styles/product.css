@@ -152,7 +152,7 @@
 .rows { list-style: none; margin: 0; padding: 4px 8px 8px; display: grid; }
 .rows li { display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-bottom: 1px solid var(--c-border); font-size: var(--fs-13); }
 .rows li:last-child { border-bottom: 0; }
-.rows li > span:not(.doc-ico) { display: grid; flex: 1; min-width: 0; }
+.rows li > span:not(.doc-ico):not(.tag):not(.badge):not(.prio) { display: grid; flex: 1; min-width: 0; }
 .rows-inline { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .doc-ico { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #fde8e5; color: #b02a1b; flex: none; }
 .doc-ico svg { width: 16px; height: 16px; }

@@ -76,7 +76,6 @@ export function CyclesPage() {
     <ModulePage
       module="cycles"
       description="Every treatment attempt, linked to its couple, with its stage-by-stage pathway. IVF, ICSI, IUI and FET follow different pathways."
-      upcoming="Cycle creation, stage completion with prerequisite checks, authorised exceptions, medication schedules and nurse administration"
       summary={
         cycles && (
           <SummaryStrip

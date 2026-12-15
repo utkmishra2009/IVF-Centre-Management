@@ -273,7 +273,7 @@ export function DemoCentrePage() {
   return (
     <ModulePage
       module="demo"
-      description={`Demonstrate, train and test: run the complete journey, department demos, guided client presentations, and ${TESTS.length} executable test scenarios (clinical, appointments, billing, packages, estimates) against live application logic.`}
+      description={`Four ways to show the product: a guided product tour, the complete IVF journey, department demonstrations, and ${TESTS.length} executable test scenarios (clinical, laboratory, appointments, billing, HMIS/EMR integration, print and role restrictions) run against live application logic.`}
       activeTab={['health', 'restore', 'scenarios', 'tests', 'integrations'].includes(params.get('tab') ?? '') ? params.get('tab')! : 'overview'}
       onTab={(k) => setParams(k === 'overview' ? {} : { tab: k }, { replace: true })}
       tabs={[

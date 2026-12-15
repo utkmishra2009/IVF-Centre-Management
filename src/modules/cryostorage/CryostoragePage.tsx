@@ -1,3 +1,4 @@
+import { PrintLink } from '../../components/ui/PrintLink';
 import { useSearchParams } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { AlarmsPanel, Ln2Panel, RenewalsPanel, TankMap } from './TankViews';
@@ -30,6 +31,7 @@ export function CryostoragePage() {
   return (
     <ModulePage
       module="cryostorage"
+      actions={<PrintLink kind="cryo" id="all" className="btn">Inventory report</PrintLink>}
       description={<>Inventory of <Term k="Cryopreservation">cryopreserved</Term> embryos, oocytes and sperm by exact location: Centre → Laboratory → Tank → Canister → Goblet → Position. Stored material cannot be deleted — only moved or disposed with authorisation.</>}
       tabs={[
         { key: 'map', label: 'Tank map', content: tanks && items && alarms && maint ? <TankMap key={params.get('tank') ?? ''} tanks={tanks} items={items} alarms={alarms} maint={maint} initialTank={params.get('tank')} /> : null },

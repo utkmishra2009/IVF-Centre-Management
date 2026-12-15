@@ -27,7 +27,7 @@ const JOURNEY: GuideStep[] = [
     { why: 'Treatment involves both partners; each needs an accurate personal record.', department: 'Front Office', role: 'Receptionist', patient: 'Farah & Imran Qureshi', screen: 'Couples & patients', entry: 'Names, dates of birth, contacts, basic history, consultant', output: 'Couple ID + two Patient IDs', next: 'Initial consultation' }),
   J(2, 'Initial consultation', 'Their first visit with the fertility specialist is recorded as a completed appointment.', '/appointments?q={couple:12}', 'table', 'read',
     { why: 'The specialist takes the history and decides which tests are needed.', department: 'Reproductive Medicine', role: 'Fertility Specialist', screen: 'Appointments', entry: 'Appointment type, doctor, room, status', output: 'Completed consultation', next: 'Fertility assessment' }),
-  J(3, 'Female fertility assessment', 'The specialist documents menstrual and obstetric history, examination and ultrasound findings.', '/clinical?q={couple:12}', 'table', 'read',
+  J(3, 'Female fertility assessment', 'The specialist documents history, examination and diagnosis in the Sofscript EMR; the IVF application shows it read-only.', '/clinical?q={couple:12}', 'table', 'read',
     { why: 'Ovarian reserve, uterus and tubes guide the choice of treatment.', department: 'Reproductive Medicine', role: 'Fertility Specialist', screen: 'Clinical assessment', entry: 'History, examination, ultrasound, diagnosis', output: 'Finalised female assessment', next: 'Male assessment' }),
   J(4, 'Male fertility assessment', 'The andrology lab analysed a semen sample: volume, concentration, motility and morphology.', '/andrology?q={couple:12}', 'table', 'read',
     { why: 'Sperm quality decides whether conventional IVF or ICSI is suitable.', department: 'Andrology Laboratory', role: 'Andrologist', screen: 'Andrology', entry: 'Sample details and analysis results', output: 'Semen analysis report', next: 'Investigations' }),
@@ -192,6 +192,44 @@ const TUTORIALS: GuideFlow[] = [
       { title: 'Open invoices', body: 'Invoices with a balance are listed here.', route: '/billing?status=dues&q={couple:1}', target: 'row-first', action: 'click' },
       { title: 'Record the payment', body: 'Enter the amount, mode and reference, then save. Amounts above the balance are refused.', target: 'form-payment', action: 'event', event: 'payment.recorded' },
       { title: 'Balance updated', body: 'A receipt ID is generated and the outstanding amount is reduced on every screen.', action: 'read' },
+    ],
+  },
+  /* ---------------- Product tour & EMR hand-off ---------------- */
+  {
+    id: 'tutorial-product-tour',
+    kind: 'tutorial',
+    title: 'Guided product tour',
+    summary: 'Ten minutes across the product: dashboard, Couple 360°, EMR link, cycle, lab, tanks, billing and permissions.',
+    objective: 'See how the IVF application works alongside the HMIS and EMR.',
+    minutes: 6,
+    asRole: 'admin',
+    steps: [
+      { title: 'Role dashboard', body: 'Each role opens on its own work: numbers are calculated from live records and every tile opens the list behind it.', route: '/dashboard', target: 'dash-stats', action: 'read' },
+      { title: 'Couples from the HMIS', body: 'Partners are found in the hospital HMIS by UHID, name or mobile and linked under one IVF Couple ID — demographics are never re-entered.', route: '/patients', target: 'table', action: 'read' },
+      { title: 'Couple 360°', body: 'Where the couple stands, what is needed next and who does it.', route: '/patients/{couple:3}', target: 'journey', action: 'read' },
+      { title: 'Clinical summary from the EMR', body: 'Consultations, diagnoses, prescriptions and orders belong to the EMR. The IVF app shows them read-only and opens the EMR with the patient, couple and cycle already selected.', route: '/patients/{couple:3}?tab=clinical', target: 'emr-summary', action: 'read' },
+      { title: 'One screen per cycle', body: 'The next step in plain words, with one button and the role that does it. Charts, doses, lab and outcome are one tab away.', route: '/cycles?cycle={cycle:A3}', target: 'cycle-cockpit', action: 'read' },
+      { title: 'Embryology workbench', body: 'Day 0 to Day 6 on one grid, with only today’s task shown. Every critical step names a witness.', route: '/embryology/workbench/{cycle:A6}', target: 'workbench', action: 'read' },
+      { title: 'Tanks and storage', body: 'Live tank map, LN2 levels, alarms and renewals that bill in one step.', route: '/cryostorage', target: 'tank-map', action: 'read' },
+      { title: 'Estimates and packages', body: 'IVF-specific estimates, packages and their utilisation. The hospital ledger can stay in the HMIS.', route: '/billing?view=estimates', target: 'estimate-analytics', action: 'read' },
+      { title: 'Roles and permissions', body: 'Eleven roles, one permission matrix used by menus, routes and buttons alike. In production the server enforces it.', route: '/administration?tab=roles', target: 'table-perm', action: 'read' },
+    ],
+  },
+  {
+    id: 'tutorial-emr',
+    kind: 'tutorial',
+    title: 'Hand off to the EMR and back',
+    summary: 'Open the consultation in the Sofscript EMR with context, save, and see it read-only in the IVF app.',
+    objective: 'Show that clinical documentation stays in the EMR.',
+    minutes: 3,
+    asRole: 'specialist',
+    resetCouple: 6,
+    steps: [
+      { title: 'Clinical records live in the EMR', body: 'This card is a read-only summary returned by the EMR (simulated).', route: '/patients/{couple:6}?tab=clinical', target: 'emr-summary', action: 'read' },
+      { title: 'Open the consultation in the EMR', body: 'Click “Consultation in EMR”. The patient, UHID, couple, cycle and your login travel with you.', target: 'emr-open-consultation', action: 'click' },
+      { title: 'Document in the EMR', body: 'This screen stands in for the existing Sofscript EMR. Write the history, diagnosis and plan, then save.', target: 'emr-consultation', action: 'event', event: 'emr.saved', hint: 'Fill the fields, then “Save draft” or “Finalise”.', cardAt: 'left' },
+      { title: 'Return to the IVF application', body: 'Click “Return to IVF application”.', target: 'emr-return-after-save', action: 'click' },
+      { title: 'Shown read-only', body: 'The new record now appears in the summary — the IVF app never edits it.', target: 'emr-summary', action: 'read' },
     ],
   },
   /* ---------------- Clinical & Lab release ---------------- */
@@ -501,6 +539,18 @@ const ROLE_TOURS: GuideFlow[] = [
     { title: 'Compliance', body: 'Registration validity and regulatory tasks.', route: '/compliance?tab=tasks', target: 'table', action: 'read' },
     { title: 'Demo data health', body: 'Integrity checks across every record.', route: '/demo?tab=health', target: 'health', action: 'read' },
   ] },
+  { id: 'role-ot', kind: 'role', asRole: 'ot', title: 'A day in the Operation Theatre', summary: 'Theatre list, readiness checks, worksheets and witnessing.', minutes: 2, steps: [
+    { title: 'Today’s theatre list', body: 'Procedures for today with consent status. Open one to see its live readiness checklist.', route: '/procedures?view=today', target: 'table', action: 'read' },
+    { title: 'Worksheets', body: 'Print the OPU worksheet from the procedure; it carries identifiers, checks and witness lines.', route: '/procedures?type=OPU', target: 'table', action: 'read' },
+  ] },
+  { id: 'role-accounts', kind: 'role', asRole: 'accounts', title: 'Accounts manager', summary: 'Approvals, refunds, dues and financial reports.', minutes: 2, steps: [
+    { title: 'Refunds to approve', body: 'The requester can never approve their own refund.', route: '/billing?view=refunds', target: 'table', action: 'read' },
+    { title: 'Reports', body: 'Collections and dues from the same records the billing team uses.', route: '/reports', target: 'table-reports', action: 'read' },
+  ] },
+  { id: 'role-counsellor', kind: 'role', asRole: 'counsellor', title: 'Counsellor', summary: 'Consents to explain, cost estimates and the couple’s plan.', minutes: 2, steps: [
+    { title: 'Consents pending', body: 'Consents waiting for signature — the counsellor explains them; nothing is signed automatically.', route: '/compliance?status=pending', target: 'table', action: 'read' },
+    { title: 'Cost estimates', body: 'Walk the couple through minimum, expected and maximum cost.', route: '/billing?view=estimates', target: 'estimate-analytics', action: 'read' },
+  ] },
   { id: 'role-manager', kind: 'role', asRole: 'manager', title: 'The Centre Director’s view', summary: 'Operations, cycle and lab statistics, revenue and pending work.', minutes: 3, steps: [
     { title: 'Operational dashboard', body: 'Key numbers, all calculated from live records.', route: '/dashboard', target: 'dash-stats', action: 'read' },
     { title: 'Trends', body: 'Cycles, lab activity and outcomes with stated denominators.', route: '/dashboard', target: 'dash-charts', action: 'read' },
@@ -578,6 +628,7 @@ export const JOURNEY_FLOW_META = {
   summary: 'Follow Farah and Imran (fictional) through 23 stages — from registration to the cycle summary — with alternative paths along the way.',
   minutes: 15,
   objective: 'Understand every clinical and operational stage of an IVF cycle and where it lives in the application.',
+  asRole: 'admin' as const,
 };
 
 export function listFlows(): { journey: typeof JOURNEY_FLOW_META; tutorials: GuideFlow[]; roles: GuideFlow[] } {

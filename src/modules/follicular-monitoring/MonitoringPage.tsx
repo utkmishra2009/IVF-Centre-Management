@@ -131,8 +131,7 @@ export function MonitoringPage() {
   return (
     <ModulePage
       module="monitoring"
-      description={<>Repeat scans tracking <Term k="Follicle">follicle</Term> growth in each ovary and the <Term k="Endometrium">lining</Term>. The specialist reviews each scan and documents the decision — the system never decides <Term k="Trigger">trigger</Term> timing.</>}
-      upcoming="Visit entry form and per-cycle trend charts"
+      description={<>Repeat scans tracking <Term k="Follicle">follicle</Term> growth in each ovary and the <Term k="Endometrium">lining</Term>. The specialist reviews each scan and documents the decision — the system never decides <Term k="Trigger">trigger</Term> timing. New scans and the follicle chart are on each cycle’s screen.</>}
       summary={visits && <SummaryStrip items={[{ label: 'Awaiting review', value: visits.filter((v) => v.reviewStatus === 'Pending Review').length, tone: 'var(--c-warning-700)' }, { label: 'Visits recorded', value: visits.length }]} />}
       tabs={[{ key: 'visits', label: 'Monitoring visits', content: (
         <DataTable rows={L.ready ? visits : undefined} rowKey={(v) => v.id} onRowClick={(v) => setOpen(v.id)}

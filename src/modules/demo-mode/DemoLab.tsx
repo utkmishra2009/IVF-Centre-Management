@@ -1,5 +1,6 @@
 /* Demo Centre: overview (normal vs guided client demonstration), the
    scenario Test Lab, and the integration simulator. */
+import { emrSummary } from '../../services/integrations/emr';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Activity, Baby, Bell, Building2, CalendarPlus, Egg, Grid3x3, LineChart, Microscope, Snowflake, Syringe, TestTubes, CheckCheck, CircleX, Download, FlaskConical, Footprints, IndianRupee, MonitorPlay, PackagePlus, Pause, Play, Printer, ReceiptText, RotateCcw, Search, Sparkles, Undo2, Users, X } from 'lucide-react';
@@ -42,6 +43,10 @@ const DEPTS: { role: Parameters<ReturnType<typeof useSession>['switchRole']>[0];
   { role: 'andrologist', dept: 'Andrology', icon: FlaskConical },
   { role: 'embryologist', dept: 'Embryology & Cryostorage', icon: FlaskConical },
   { role: 'billing', dept: 'Billing', icon: Building2 },
+  { role: 'ot', dept: 'Operation Theatre', icon: Syringe },
+  { role: 'accounts', dept: 'Accounts', icon: IndianRupee },
+  { role: 'counsellor', dept: 'Counselling', icon: Users },
+  { role: 'manager', dept: 'Clinic Manager', icon: Building2 },
   { role: 'admin', dept: 'Administration', icon: Building2 },
 ];
 const PRESENTER_NOTES = [
@@ -107,76 +112,76 @@ export function DemoOverview({ onTab }: { onTab: (t: string) => void }) {
       </div>
 
       <div className="demo-grid">
-        <section className="card demo-tile demo-tile--hero">
-          <span className="next-step__eyebrow">A · Complete IVF journey</span>
+        <section className="card demo-tile demo-tile--hero" data-tour="demo-product-tour">
+          <span className="next-step__eyebrow">1 · Guided product tour</span>
+          <h2>The product in ten minutes</h2>
+          <p>Dashboard, Couple 360°, the EMR hand-off, one screen per cycle, the lab, tanks, billing and permissions — with the HMIS and EMR as systems of record.</p>
+          <div className="row-actions" style={{ justifyContent: 'flex-start' }}>
+            <button type="button" className="btn btn--primary" onClick={() => void g.start('tutorial-product-tour', 'auto')} data-tour="demo-run-tour"><Play aria-hidden /> Play the tour</button>
+            <button type="button" className="btn" onClick={() => void g.start('tutorial-product-tour', 'interactive')}>Step through</button>
+            <button type="button" className="btn btn--ghost" onClick={() => void g.start('tutorial-emr', 'interactive')} data-tour="demo-tutorial-emr">EMR hand-off</button>
+          </div>
+        </section>
+        <section className="card demo-tile">
+          <span className="next-step__eyebrow">2 · Complete IVF journey</span>
           <h2>{flows.journey.title}</h2>
           <p>{flows.journey.summary}</p>
           <div className="row-actions" style={{ justifyContent: 'flex-start' }}>
-            <button type="button" className="btn btn--primary" onClick={() => void g.start('journey', 'auto')} data-tour="demo-run-journey"><Play aria-hidden /> Self-running demo</button>
+            <button type="button" className="btn btn--primary" onClick={() => void g.start('journey', 'auto')} data-tour="demo-run-journey"><Play aria-hidden /> Self-running</button>
             <button type="button" className="btn" onClick={() => void g.start('journey', 'interactive')}>Presenter clicks through</button>
           </div>
           {g.flow && <p className="subtle" style={{ marginTop: 8 }}><Pause size={13} /> A guide is running: use the coach card to pause, resume or restart.</p>}
         </section>
-        <section className="card demo-tile">
-          <span className="next-step__eyebrow">D · Interactive testing</span>
-          <h2>{passed}/{TESTS.length} passing</h2>
-          <p>{executed.length} of {TESTS.length} scenarios executed against live application logic.</p>
-          <button type="button" className="btn" onClick={() => onTab('tests')}><FlaskConical aria-hidden /> Open Test Lab</button>
-        </section>
       </div>
 
-      <section className="card">
-        <div className="card__head"><div><h2>B · Department demonstrations</h2><p className="subtle" style={{ fontSize: 12 }}>Switches the demo role, then guides through that department’s day.</p></div></div>
-        <div className="dept-grid">
-          {DEPTS.map((d) => {
-            const tour = flows.roles.find((r) => r.asRole === d.role);
-            return (
-              <button key={d.dept} type="button" className="dept" onClick={() => { switchRole(d.role); if (tour) void g.start(tour.id, mode === 'presenter' ? 'auto' : 'interactive'); else navigate('/dashboard'); }}>
-                <d.icon aria-hidden />
-                <strong>{d.dept}</strong>
-                <span>{tour?.summary ?? `Open the ${ROLE_BY_ID[d.role].name} workspace`}</span>
-              </button>
-            );
-          })}
+      <section className="card" data-tour="demo-departments">
+        <div className="card__head"><div><h2>3 · Department demonstrations</h2><p className="subtle" style={{ fontSize: 12 }}>Each walkthrough switches to the right role and restores its couple first, so it can be repeated.</p></div></div>
+        <div className="card__body stack">
+          <h3 className="mini-title">A day in each role</h3>
+          <div className="dept-grid">
+            {DEPTS.map((d) => {
+              const tour = flows.roles.find((r) => r.asRole === d.role);
+              return (
+                <button key={d.dept} type="button" className="dept" onClick={() => { switchRole(d.role); if (tour) void g.start(tour.id, mode === 'presenter' ? 'auto' : 'interactive'); else navigate('/dashboard'); }}>
+                  <d.icon aria-hidden />
+                  <strong>{d.dept}</strong>
+                  <span>{tour?.summary ?? `Open the ${ROLE_BY_ID[d.role].name} workspace`}</span>
+                </button>
+              );
+            })}
+          </div>
+          <h3 className="mini-title" data-tour="demo-commerce">Front office, packages &amp; billing</h3>
+          <div className="dept-grid">
+            {COMMERCE_TOURS.map((d) => {
+              const f = flows.tutorials.find((t) => t.id === d.id);
+              return f ? (
+                <button key={d.id} type="button" className="dept" onClick={() => void g.start(d.id, mode === 'presenter' ? 'auto' : 'interactive')} data-tour={`demo-${d.id}`}>
+                  <d.icon aria-hidden />
+                  <strong>{f.title}</strong>
+                  <span>{f.summary}</span>
+                </button>
+              ) : null;
+            })}
+          </div>
+          <h3 className="mini-title" data-tour="demo-clinical-lab">Clinical &amp; laboratory</h3>
+          <div className="dept-grid">
+            {CLINICAL_LAB_TOURS.map((d) => {
+              const f = flows.tutorials.find((t) => t.id === d.id);
+              return f ? (
+                <button key={d.id} type="button" className="dept" onClick={() => void g.start(d.id, mode === 'presenter' ? 'auto' : 'interactive')} data-tour={`demo-${d.id}`}>
+                  <d.icon aria-hidden />
+                  <strong>{f.title}</strong>
+                  <span>{f.summary}</span>
+                </button>
+              ) : null;
+            })}
+          </div>
         </div>
       </section>
 
-      <section className="card" data-tour="demo-commerce">
-        <div className="card__head"><div><h2>E · Front office, packages &amp; billing</h2><p className="subtle" style={{ fontSize: 12 }}>Guided walk-throughs of the appointment, package, estimate and refund workflows — each runs as the right role on live demo data.</p></div>
-          <button type="button" className="btn btn--sm" onClick={() => onTab('tests&suite=commerce')}><FlaskConical aria-hidden /> {TESTS.filter((t) => COMMERCE_MODULES.includes(t.module)).length} scenarios</button></div>
-        <div className="dept-grid">
-          {COMMERCE_TOURS.map((d) => {
-            const f = flows.tutorials.find((t) => t.id === d.id);
-            return f ? (
-              <button key={d.id} type="button" className="dept" onClick={() => void g.start(d.id, mode === 'presenter' ? 'auto' : 'interactive')} data-tour={`demo-${d.id}`}>
-                <d.icon aria-hidden />
-                <strong>{f.title}</strong>
-                <span>{f.summary}</span>
-              </button>
-            ) : null;
-          })}
-        </div>
-      </section>
-
-      <section className="card" data-tour="demo-clinical-lab">
-        <div className="card__head"><div><h2>F · Clinical &amp; lab</h2><p className="subtle" style={{ fontSize: 12 }}>Egg grading, embryo workbench, trigger, IUI, tanks and storage renewal — each walkthrough switches to the right role and restores its couple first, so it can be repeated.</p></div>
-          <button type="button" className="btn btn--sm" onClick={() => onTab('tests&suite=lab')}><Syringe aria-hidden /> {TESTS.filter((t) => LAB_MODULES.includes(t.module)).length} scenarios</button></div>
-        <div className="dept-grid">
-          {CLINICAL_LAB_TOURS.map((d) => {
-            const f = flows.tutorials.find((t) => t.id === d.id);
-            return f ? (
-              <button key={d.id} type="button" className="dept" onClick={() => void g.start(d.id, mode === 'presenter' ? 'auto' : 'interactive')} data-tour={`demo-${d.id}`}>
-                <d.icon aria-hidden />
-                <strong>{f.title}</strong>
-                <span>{f.summary}</span>
-              </button>
-            ) : null;
-          })}
-        </div>
-      </section>
-
-      <section className="card">
-        <div className="card__head"><div><h2>C · Scenario library</h2><p className="subtle" style={{ fontSize: 12 }}>Clinical scenarios open real records; the Test Lab checks expected vs actual outcomes.</p></div></div>
+      <section className="card" data-tour="demo-testing">
+        <div className="card__head"><div><h2>4 · Scenario testing</h2><p className="subtle" style={{ fontSize: 12 }}>{executed.length} of {TESTS.length} scenarios run · {passed} passing. Each scenario executes the real application logic in a sandbox, compares the actual state with the expected result and restores the data.</p></div>
+          <button type="button" className="btn btn--primary btn--sm" onClick={() => onTab('tests')}><FlaskConical aria-hidden /> Open Test Lab</button></div>
         <div className="lib-grid">
           {(['Positive', 'Negative', 'Boundary', 'Exception', 'Integration', 'Role-based'] as TestType[]).map((t) => {
             const list = TESTS.filter((x) => x.type === t);
@@ -341,6 +346,7 @@ export function TestLab({ initialType, initialCase, initialSuite }: { initialTyp
 /* ---------------- Integration simulator ---------------- */
 const TRIES: Record<SimSystem, { label: string; run: () => Promise<string> }> = {
   hmis: { label: 'Search HMIS for “Menon”', run: async () => `${(await hmis.search('Menon')).length} match(es) returned` },
+  emr: { label: 'Fetch EMR clinical summary (first couple)', run: async () => { const c = (await db.couples.toArray())[0]; const r = await emrSummary(c.id); return `${r.partners.length} partner(s) · ${r.prescriptions.length} prescription(s) · ${r.documents.length} document(s)`; } },
   lis: { label: 'Fetch LIS results (first couple)', run: async () => { const c = (await db.couples.toArray())[0]; return `${(await lisFetchResults(c.femaleId)).length} result(s)`; } },
   ris: { label: 'Fetch HSG report', run: async () => { const c = (await db.couples.toArray())[0]; const r = await risFetchReport(c.femaleId, 'HSG'); return `${r.accession}: ${r.impression}`; } },
   payment: { label: 'Charge ₹5,000 (card 4242)', run: async () => `Approved ${(await paymentGatewayCharge({ invoiceId: 'DEMO', amount: 5000, method: 'Card', cardLast4: '4242' })).txnId}` },

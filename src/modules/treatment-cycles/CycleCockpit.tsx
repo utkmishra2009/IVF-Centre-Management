@@ -1,4 +1,5 @@
 /* One screen per cycle: where it is, what to do next (one button), and everything else one tab away. */
+import { PrintLink } from '../../components/ui/PrintLink';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CalendarClock, ClipboardCheck, FlaskConical, Microscope, MoreHorizontal, Pill, ScanLine, Snowflake, Syringe, TestTubes, UserRound, CircleCheck } from 'lucide-react';
@@ -14,10 +15,14 @@ import { getConfig } from '../../services/config';
 import type { Action } from '../../config/permissions';
 import { addDays, fmtDate, fmtDateTime, todayIST } from '../../utils/format';
 import { EndometriumSpark, FollicleChart, MedTimeline } from './CycleCharts';
-import { CloseCycleDialog, CycleStatusDialog, FreezeAllDialog, IuiDialog, IuiPrepDialog, OutcomeDialog, PrescribeDialog, ReviewScanDialog, ScanDialog, ThawDialog, TransferDialog, TriggerDialog, cycleDay } from './CycleActions';
+import { EmrLaunch } from '../../components/ui/EmrLaunch';
+import { emrLaunchPath } from '../../services/integrations/emr';
+
+const rxPath = (c: TreatmentCycle) => emrLaunchPath({ screen: 'prescription', patientId: c.femaleId, cycleId: c.id, returnTo: `/cycles?cycle=${c.id}&tab=meds` });
+import { CloseCycleDialog, CycleStatusDialog, FreezeAllDialog, IuiDialog, IuiPrepDialog, OutcomeDialog, ReviewScanDialog, ScanDialog, ThawDialog, TransferDialog, TriggerDialog, cycleDay } from './CycleActions';
 import type { CryoItem, Embryo, MonitoringVisit, Oocyte, SemenSample, StageKey, TreatmentCycle, WitnessEvent } from '../../types/entities';
 
-type Dlg = null | 'prescribe' | 'scan' | 'review' | 'trigger' | 'transfer' | 'thaw' | 'iuiprep' | 'iui' | 'outcome' | 'hold' | 'resume' | 'cancel' | 'freezeall' | 'close' | 'stage' | 'opu';
+type Dlg = null | 'scan' | 'review' | 'trigger' | 'transfer' | 'thaw' | 'iuiprep' | 'iui' | 'outcome' | 'hold' | 'resume' | 'cancel' | 'freezeall' | 'close' | 'stage' | 'opu';
 type Tab = 'monitoring' | 'meds' | 'lab' | 'procedures' | 'outcome' | 'history';
 interface Step { title: string; explain: string; who: string; icon: typeof Pill; primary?: { label: string; act: Dlg | string; need: Action[] }; secondary?: { label: string; act: Dlg | string; need: Action[] }[]; tab?: Tab }
 
@@ -72,6 +77,7 @@ export function CycleCockpit({ cycleId }: { cycleId: string }) {
           <StatusBadge status={c.status} />
           {c.freezeAll && <span className="badge badge--info"><Snowflake size={12} aria-hidden /> Freeze-all</span>}
           <Link className="btn btn--sm btn--ghost" to={`/patients/${c.coupleId}`}><UserRound aria-hidden /> Couple 360°</Link>
+          <PrintLink kind="cycle" id={c.id} className="btn btn--sm btn--ghost">Summary</PrintLink>
           <div className="menu-wrap">
             <button type="button" className="btn btn--sm btn--icon" aria-label="More cycle actions" aria-expanded={menu} onClick={() => setMenu(!menu)} data-tour="cycle-more"><MoreHorizontal /></button>
             {menu && (
@@ -154,7 +160,7 @@ export function CycleCockpit({ cycleId }: { cycleId: string }) {
       )}
       {t === 'meds' && (
         <section className="card" data-tour="cycle-meds">
-          <div className="card__head"><h2>Drug-dose timeline</h2>{live && <button type="button" className="btn btn--sm" disabled={!can('medication.prescribe')} title={!can('medication.prescribe') ? 'Prescribed by the fertility specialist' : undefined} onClick={() => setDlg('prescribe')}><Pill aria-hidden /> Prescribe</button>}</div>
+          <div className="card__head"><h2>Drug-dose timeline</h2>{live && <EmrLaunch screen="prescription" patientId={c.femaleId} cycleId={c.id} disabled={!can('medication.prescribe')} title={!can('medication.prescribe') ? 'Prescribed by the fertility specialist, in the EMR' : undefined} tour="btn-prescribe-emr"><Pill aria-hidden /> Prescribe in EMR</EmrLaunch>}</div>
           <div className="card__body">{c.trigger && <p className="trigger-line"><Syringe size={14} aria-hidden /> Trigger: <strong>{c.trigger.drug} {c.trigger.dose}</strong> at {fmtDateTime(c.trigger.at)} · decided by {L.userName(c.trigger.decidedById)}</p>}<MedTimeline meds={d.meds} /></div>
         </section>
       )}
@@ -190,7 +196,6 @@ export function CycleCockpit({ cycleId }: { cycleId: string }) {
         </section>
       )}
 
-      {dlg === 'prescribe' && <PrescribeDialog cycle={c} onClose={() => setDlg(null)} />}
       {dlg === 'scan' && <ScanDialog cycle={c} onClose={() => setDlg(null)} />}
       {dlg === 'review' && pendingScan && <ReviewScanDialog visit={pendingScan} onClose={() => setDlg(null)} />}
       {dlg === 'trigger' && <TriggerDialog cycle={c} onClose={() => setDlg(null)} />}
@@ -262,11 +267,11 @@ function nextStep(c: TreatmentCycle, key: StageKey | undefined, x: Ctx): Step {
   switch (key) {
     case 'initiated':
     case 'protocol':
-      return x.meds ? { title: 'Confirm the treatment plan', explain: 'Medication is prescribed. Mark the protocol stage complete so stimulation can start.', who: 'Fertility specialist', icon: ClipboardCheck, primary: complete, secondary: [{ label: 'Prescribe more', act: 'prescribe', need: ['medication.prescribe'] }], tab: 'meds' }
-        : { title: c.type === 'IUI' ? 'Prescribe ovulation induction' : 'Prescribe the stimulation plan', explain: 'Choose each medicine and write the dose. Doses appear on the timeline for nurses to give.', who: 'Fertility specialist', icon: Pill, primary: { label: 'Prescribe medication', act: 'prescribe', need: ['medication.prescribe'] }, tab: 'meds' };
+      return x.meds ? { title: 'Confirm the treatment plan', explain: 'Medication is prescribed. Mark the protocol stage complete so stimulation can start.', who: 'Fertility specialist', icon: ClipboardCheck, primary: complete, secondary: [{ label: 'Prescribe more in EMR', act: rxPath(c), need: ['medication.prescribe'] }], tab: 'meds' }
+        : { title: c.type === 'IUI' ? 'Prescribe ovulation induction' : 'Prescribe the stimulation plan', explain: 'Prescriptions are written in the EMR. The signed prescription comes back here as doses on the timeline for nurses to give.', who: 'Fertility specialist', icon: Pill, primary: { label: 'Prescribe in EMR', act: rxPath(c), need: ['medication.prescribe'] }, tab: 'meds' };
     case 'endometrial_prep':
       return x.meds ? { title: 'Lining preparation is under way', explain: 'Give the prescribed doses (Medication tab). When the plan is running, mark this stage complete.', who: 'Fertility specialist', icon: Pill, primary: complete, tab: 'meds' }
-        : { title: 'Prescribe lining preparation', explain: 'Prescribe oestrogen (and later progesterone) for the frozen transfer.', who: 'Fertility specialist', icon: Pill, primary: { label: 'Prescribe medication', act: 'prescribe', need: ['medication.prescribe'] }, tab: 'meds' };
+        : { title: 'Prescribe lining preparation', explain: 'Prescribe oestrogen (and later progesterone) for the frozen transfer.', who: 'Fertility specialist', icon: Pill, primary: { label: 'Prescribe in EMR', act: rxPath(c), need: ['medication.prescribe'] }, tab: 'meds' };
     case 'stimulation':
       return { title: x.given ? 'Stimulation has started' : 'Give the first doses', explain: x.given ? 'Doses are being recorded. Mark stimulation started, then monitor with scans.' : 'Tap a due dose on the timeline to record it as given.', who: x.given ? 'Fertility specialist' : 'Nurse', icon: Syringe, primary: x.given ? complete : undefined, secondary: [{ label: 'Add a scan', act: 'scan', need: ['monitoring.record'] }], tab: 'meds' };
     case 'monitoring':

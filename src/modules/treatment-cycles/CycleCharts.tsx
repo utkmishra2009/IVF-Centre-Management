@@ -92,7 +92,7 @@ export function MedTimeline({ meds }: { meds: MedicationOrder[] }) {
         {days.map((d) => <div key={d} className={`medtl__day ${d === today ? 'is-today' : ''}`}><span>{new Date(`${d}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'narrow' })}</span><b>{Number(d.slice(8))}</b></div>)}
         {meds.map((m) => (
           <div key={m.id} className="medtl__row" style={{ display: 'contents' }}>
-            <div className="medtl__name"><strong>{m.drug}</strong><span>{m.dose} · {m.route} · {m.frequency}</span></div>
+            <div className="medtl__name"><strong>{m.drug}</strong><span>{m.dose} · {m.route} · {m.frequency}</span>{m.emrRef && <span title="Prescribed in the EMR">{m.emrRef}</span>}</div>
             {days.map((d) => {
               const doses = m.administrations.filter((a) => a.date === d);
               return (

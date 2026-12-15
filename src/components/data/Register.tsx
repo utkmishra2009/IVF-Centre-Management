@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Info } from 'lucide-react';
 import { PageHeader } from '../ui/PageHeader';
 import { useSession } from '../../store/session';
 import type { ModuleKey } from '../../config/permissions';
@@ -15,8 +14,6 @@ export interface RegisterTab {
 
 /**
  * Module page frame: header, learn button, optional summary strip and tabs.
- * `upcoming` lists the transactions a later batch adds, so a read-only
- * register is never presented as the finished workflow.
  */
 export function ModulePage({
   module,
@@ -27,7 +24,6 @@ export function ModulePage({
   tabs,
   activeTab,
   onTab,
-  upcoming,
   children,
 }: {
   module: ModuleKey;
@@ -38,7 +34,6 @@ export function ModulePage({
   tabs?: RegisterTab[];
   activeTab?: string;
   onTab?: (key: string) => void;
-  upcoming?: string;
   children?: ReactNode;
 }) {
   const { access } = useSession();
@@ -63,14 +58,6 @@ export function ModulePage({
         viewOnly={access(module) === 'view'}
         actions={actions}
       />
-      {upcoming && (
-        <details className="batch-note">
-          <summary>
-            <Info aria-hidden /> What’s coming to this module
-          </summary>
-          <p>{upcoming} — planned for development batch {nav.batch}. Everything shown here is live and linked.</p>
-        </details>
-      )}
       {summary}
       {tabs && tabs.length > 1 && (
         <div className="tabs" role="tablist" style={{ marginBottom: 16 }}>

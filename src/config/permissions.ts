@@ -61,7 +61,9 @@ export type Action =
   | 'reports.financial'
   | 'admin.users'
   | 'admin.masters'
-  | 'demo.reset';
+  | 'demo.reset'
+  | 'document.print'
+  | 'data.export';
 
 export const ACTION_LABELS: Record<Action, string> = {
   'patient.register': 'Register couples & patients',
@@ -98,6 +100,8 @@ export const ACTION_LABELS: Record<Action, string> = {
   'admin.users': 'Manage users & roles',
   'admin.masters': 'Configure masters',
   'demo.reset': 'Reset demo data',
+  'document.print': 'Print documents & worklists',
+  'data.export': 'Export registers (CSV)',
 };
 
 interface RoleAccess {
@@ -165,6 +169,8 @@ export const ROLE_ACCESS: Record<RoleId, RoleAccess> = {
       'consent.verify',
       'reports.clinical',
       'demo.reset',
+      'document.print',
+      'data.export',
     ],
   },
   nurse: {
@@ -178,7 +184,7 @@ export const ROLE_ACCESS: Record<RoleId, RoleAccess> = {
       procedures: 'view',
       compliance: 'view',
     },
-    actions: ['appointment.arrive', 'medication.administer', 'monitoring.record', 'consent.record', 'demo.reset'],
+    actions: ['appointment.arrive', 'medication.administer', 'monitoring.record', 'consent.record', 'demo.reset', 'document.print'],
   },
   embryologist: {
     home: 'embryology',
@@ -193,22 +199,22 @@ export const ROLE_ACCESS: Record<RoleId, RoleAccess> = {
       compliance: 'view',
       reports: 'view',
     },
-    actions: ['lab.oocyte', 'lab.fertilisation', 'lab.embryo', 'lab.disposition.authorise', 'cryo.store', 'cryo.move', 'reports.clinical', 'demo.reset'],
+    actions: ['lab.oocyte', 'lab.fertilisation', 'lab.embryo', 'lab.disposition.authorise', 'cryo.store', 'cryo.move', 'reports.clinical', 'demo.reset', 'document.print', 'data.export'],
   },
   andrologist: {
     home: 'andrology',
     modules: { ...COMMON, patients: 'view', cycles: 'view', andrology: 'full', cryostorage: 'view' },
-    actions: ['andrology.record', 'cryo.store', 'demo.reset'],
+    actions: ['andrology.record', 'cryo.store', 'demo.reset', 'document.print'],
   },
   receptionist: {
     home: 'appointments',
     modules: { ...COMMON, patients: 'full', appointments: 'full', compliance: 'view', billing: 'view' },
-    actions: ['patient.register', 'patient.edit', 'appointment.manage', 'appointment.arrive', 'consent.record', 'billing.payment', 'demo.reset'],
+    actions: ['patient.register', 'patient.edit', 'appointment.manage', 'appointment.arrive', 'consent.record', 'billing.payment', 'demo.reset', 'document.print'],
   },
   billing: {
     home: 'billing',
     modules: { ...COMMON, patients: 'view', billing: 'full', reports: 'view' },
-    actions: ['billing.invoice', 'billing.payment', 'billing.packages', 'reports.financial', 'demo.reset'],
+    actions: ['billing.invoice', 'billing.payment', 'billing.packages', 'reports.financial', 'demo.reset', 'document.print', 'data.export'],
   },
   manager: {
     home: 'dashboard',
@@ -227,7 +233,22 @@ export const ROLE_ACCESS: Record<RoleId, RoleAccess> = {
       billing: 'full',
       reports: 'full',
     },
-    actions: ['reports.clinical', 'reports.financial', 'compliance.manage', 'billing.approve', 'demo.reset'],
+    actions: ['reports.clinical', 'reports.financial', 'compliance.manage', 'billing.approve', 'demo.reset', 'document.print', 'data.export'],
+  },
+  ot: {
+    home: 'procedures',
+    modules: { ...COMMON, patients: 'view', appointments: 'view', cycles: 'view', procedures: 'full', compliance: 'view' },
+    actions: ['appointment.arrive', 'demo.reset', 'document.print'],
+  },
+  accounts: {
+    home: 'billing',
+    modules: { ...COMMON, patients: 'view', billing: 'full', reports: 'full' },
+    actions: ['billing.invoice', 'billing.payment', 'billing.packages', 'billing.approve', 'reports.financial', 'demo.reset', 'document.print', 'data.export'],
+  },
+  counsellor: {
+    home: 'patients',
+    modules: { ...COMMON, patients: 'view', appointments: 'view', cycles: 'view', compliance: 'full', billing: 'view' },
+    actions: ['consent.record', 'demo.reset', 'document.print'],
   },
 };
 

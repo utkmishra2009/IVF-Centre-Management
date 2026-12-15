@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, FileSpreadsheet, Lock } from 'lucide-react';
 import { ModulePage } from '../../components/data/Register';
+import { PrintLink } from '../../components/ui/PrintLink';
 import { useSession } from '../../store/session';
 import type { ModuleKey } from '../../config/permissions';
 
@@ -23,8 +24,7 @@ export function ReportsPage() {
   return (
     <ModulePage
       module="reports"
-      description="Every report opens a live, filterable register with CSV export. Figures always come from the same records as the operational screens."
-      upcoming="Cross-module report builder with date/doctor/type/status/branch filters, print-friendly layouts and PDF export"
+      description="Every report opens a live, filterable register (CSV export for roles with export rights). Figures always come from the same records as the operational screens."
     >
       <div className="grid grid--3" data-tour="table-reports">
         {REPORTS.map((r) => {
@@ -45,6 +45,13 @@ export function ReportsPage() {
           );
         })}
       </div>
+      <section className="card" style={{ marginTop: 16 }} data-tour="print-reports">
+        <div className="card__head"><div><h2>Printable reports (A4)</h2><p className="subtle" style={{ fontSize: 12 }}>Patient documents print from their own screens (couple, cycle, estimate, invoice, worksheet). Clinical notes and prescriptions print from the EMR.</p></div></div>
+        <div className="card__body" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <PrintLink kind="schedule" id="today" className="btn">Today’s schedule &amp; theatre list</PrintLink>
+          <PrintLink kind="cryo" id="all" className="btn">Cryostorage inventory</PrintLink>
+        </div>
+      </section>
     </ModulePage>
   );
 }

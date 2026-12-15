@@ -16,14 +16,17 @@ import type {
 export const DEMO_PASSWORD = 'Demo@123';
 
 export const ROLES: Role[] = [
-  { id: 'admin', name: 'IVF Administrator', short: 'Administrator', description: 'Users, roles, masters and centre configuration.' },
+  { id: 'admin', name: 'System Administrator', short: 'Administrator', description: 'Users, roles, masters and centre configuration.' },
   { id: 'specialist', name: 'Fertility Specialist', short: 'Specialist', description: 'Assessment, treatment plans, monitoring review and clinical authorisation.' },
   { id: 'nurse', name: 'IVF Nurse', short: 'Nurse', description: 'Medication administration, nursing observations and patient coordination.' },
   { id: 'embryologist', name: 'Embryologist', short: 'Embryologist', description: 'Oocytes, fertilisation, embryo development, grading and dispositions.' },
   { id: 'andrologist', name: 'Andrologist', short: 'Andrologist', description: 'Semen samples, analysis and sperm preparation.' },
   { id: 'receptionist', name: 'Receptionist', short: 'Front Desk', description: 'Couple registration, appointments and arrivals.' },
   { id: 'billing', name: 'Billing Executive', short: 'Billing', description: 'Packages, invoices, payments and dues.' },
-  { id: 'manager', name: 'Clinic Management', short: 'Management', description: 'Operational, clinical and financial overview.' },
+  { id: 'manager', name: 'Clinic Manager', short: 'Management', description: 'Operational, clinical and financial overview.' },
+  { id: 'ot', name: 'OT / Procedure Staff', short: 'OT Staff', description: 'Theatre list, procedure readiness checks, worksheets and witnessing.' },
+  { id: 'accounts', name: 'Accounts Manager', short: 'Accounts', description: 'Approvals, refunds, adjustments and financial reports.' },
+  { id: 'counsellor', name: 'Counsellor', short: 'Counsellor', description: 'Treatment and cost counselling, consent explanation and follow-up.' },
 ];
 
 export const ROLE_BY_ID: Record<RoleId, Role> = Object.fromEntries(ROLES.map((r) => [r.id, r])) as Record<RoleId, Role>;
@@ -98,6 +101,9 @@ export const USERS: User[] = [
   u('USR-019', 'andro.neeraj', 'Dr. Neeraj Kale', 'andrologist', 'Andrologist', 'Andrology Laboratory'),
   u('USR-020', 'reception.ayesha', 'Ms. Ayesha Khan', 'receptionist', 'Front Desk Executive', 'Front Office'),
   u('USR-021', 'billing.deepa', 'Ms. Deepa Nadkarni', 'billing', 'Billing Executive', 'Accounts'),
+  u('USR-022', 'ot.sameer', 'Mr. Sameer Patil', 'ot', 'OT Technician', 'Operation Theatre'),
+  u('USR-023', 'accounts.ramesh', 'Mr. Ramesh Iyer', 'accounts', 'Accounts Manager', 'Accounts'),
+  u('USR-024', 'counsel.nandini', 'Ms. Nandini Rao', 'counsellor', 'IVF Counsellor', 'Counselling'),
 ];
 
 export const SPECIALIST_IDS = ['USR-002', 'USR-003', 'USR-004', 'USR-014', 'USR-015'];

@@ -234,8 +234,7 @@ export function PatientsPage() {
   return (
     <ModulePage
       module="patients"
-      description="Each partner has their own patient record; both are linked under one Couple ID."
-      upcoming="Editing demographics, linking existing patients, document upload and the 10-tab couple profile"
+      description="Partners are found in the hospital HMIS by UHID, name or mobile and linked under one IVF Couple ID. Demographics stay owned by the HMIS — new patients are registered there, never duplicated here."
       actions={
         can('patient.register') && (
           <button

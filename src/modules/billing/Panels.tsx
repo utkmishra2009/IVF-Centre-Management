@@ -1,4 +1,5 @@
 /* Billing panels: manual invoice, advance receipt, advances, refunds and the service catalogue. */
+import { PrintLink } from '../../components/ui/PrintLink';
 import { useMemo, useState } from 'react';
 import { CircleAlert, Trash2 } from 'lucide-react';
 import { Drawer, Dialog } from '../../components/ui/Overlay';
@@ -131,6 +132,7 @@ export function RefundsTab({ onInvoice }: { onInvoice: (id: string) => void }) {
         <button type="button" className="btn btn--sm" disabled={!can('billing.approve')} onClick={() => act(() => decideRefund(r.id, false, 'Rejected'), 'Refund rejected')}>Reject</button>
       </>}
       {r.status === 'Approved' && <button type="button" className="btn btn--sm btn--primary" disabled={!can('billing.payment')} onClick={() => act(() => processRefund(r.id), 'Refund processed (simulated)')}>Process</button>}
+      <PrintLink kind="refund" id={r.id} className="btn btn--sm btn--ghost" />
     </span>
   );
   return (

@@ -4,11 +4,12 @@
    behaviour from here so Demo Centre and the scenario tests can demonstrate
    success, timeout and failure responses honestly.
    ========================================================================== */
-export type SimSystem = 'hmis' | 'lis' | 'ris' | 'payment' | 'messaging' | 'artRegistry';
+export type SimSystem = 'hmis' | 'emr' | 'lis' | 'ris' | 'payment' | 'messaging' | 'artRegistry';
 export type SimMode = 'normal' | 'timeout' | 'failure';
 
 export const SIM_SYSTEMS: { key: SimSystem; name: string; purpose: string }[] = [
   { key: 'hmis', name: 'Hospital HMIS', purpose: 'Patient search, demographics, UHID validation and registration' },
+  { key: 'emr', name: 'Sofscript EMR', purpose: 'Consultations, clinical assessments, prescriptions, investigation orders and clinical documents' },
   { key: 'lis', name: 'Laboratory (LIS)', purpose: 'Investigation results (AMH, hormones, viral markers)' },
   { key: 'ris', name: 'Radiology (RIS)', purpose: 'Imaging reports (HSG, pelvic ultrasound)' },
   { key: 'payment', name: 'Payment gateway', purpose: 'Card / UPI collection' },

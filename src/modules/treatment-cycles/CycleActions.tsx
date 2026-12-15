@@ -9,7 +9,7 @@ import { getActor } from '../../services/repository';
 import { getConfig } from '../../services/config';
 import { recordMonitoringVisit, recordOutcome, setCycleStatus, closeCycle } from '../../services/operations';
 import { reviewScan } from '../../services/workflows';
-import { freezeAll, thawForCycle, performIui, performTransfer, prepareIuiSample, prescribe, recordPregnancyMilestone, recordTrigger } from '../../services/lab';
+import { freezeAll, thawForCycle, performIui, performTransfer, prepareIuiSample, recordPregnancyMilestone, recordTrigger } from '../../services/lab';
 import { diffDays, fmtDate, todayIST } from '../../utils/format';
 import type { MonitoringVisit, TreatmentCycle } from '../../types/entities';
 
@@ -19,39 +19,6 @@ const nowLocal = () => { const d = new Date(Date.now() + 5.5 * 36e5); return d.t
 
 export function cycleDay(c: TreatmentCycle) {
   return diffDays(todayIST(), c.lmpDate ?? c.startDate) + 1;
-}
-
-const DRUGS: { drug: string; category: string; route: string; dose: string }[] = [
-  { drug: 'Recombinant FSH', category: 'Gonadotropin', route: 'SC injection', dose: '' },
-  { drug: 'hMG', category: 'Gonadotropin', route: 'SC injection', dose: '' },
-  { drug: 'GnRH antagonist', category: 'Pituitary suppression', route: 'SC injection', dose: '' },
-  { drug: 'Letrozole', category: 'Ovulation induction', route: 'Oral', dose: '' },
-  { drug: 'Estradiol valerate', category: 'Endometrial preparation', route: 'Oral', dose: '' },
-  { drug: 'Micronised progesterone', category: 'Luteal support', route: 'Vaginal', dose: '' },
-];
-export function PrescribeDialog({ cycle, onClose }: P) {
-  const [pick, setPick] = useState(0);
-  const [drug, setDrug] = useState(DRUGS[0].drug);
-  const [dose, setDose] = useState('');
-  const [freq, setFreq] = useState<'Once daily' | 'Twice daily' | 'Single dose'>('Once daily');
-  const [start, setStart] = useState(todayIST());
-  const [days, setDays] = useState('8');
-  const d = DRUGS[pick];
-  return (
-    <ActionDialog title="Prescribe medication" intro="The dose is written by the prescribing clinician exactly as decided — the system never calculates or suggests a dose." submitLabel="Prescribe" onClose={onClose}
-      blocked={!dose.trim() ? 'Write the dose.' : null}
-      onSubmit={async () => { const id = await prescribe(cycle.id, { drug, category: d.category, dose, route: d.route, frequency: freq, startDate: start, days: Number(days) }); return ['Prescribed', `${id} · doses added to the timeline`]; }}>
-      <div className="choice choice--wrap">{DRUGS.map((x, i) => <button key={x.drug} type="button" className={pick === i ? 'is-on' : ''} onClick={() => { setPick(i); setDrug(x.drug); }}>{x.drug}</button>)}</div>
-      <div className="form-grid">
-        <label className="field"><span className="field__label">Medicine</span><input className="input" value={drug} onChange={(e) => setDrug(e.target.value)} /></label>
-        <label className="field"><span className="field__label">Dose <span className="field__req">*</span></span><input className="input" value={dose} onChange={(e) => setDose(e.target.value)} placeholder="e.g. 225 IU" autoFocus /></label>
-        <label className="field"><span className="field__label">Starts</span><input className="input" type="date" value={start} onChange={(e) => setStart(e.target.value)} /></label>
-        <label className="field"><span className="field__label">For (days)</span><input className="input" type="number" min={1} max={30} value={days} onChange={(e) => setDays(e.target.value)} disabled={freq === 'Single dose'} /></label>
-      </div>
-      <Choice label="How often" value={freq} options={['Once daily', 'Twice daily', 'Single dose'] as const} onChange={setFreq} />
-      <p className="subtle" style={{ fontSize: 12, margin: 0 }}>Route: {d.route} · Category: {d.category}</p>
-    </ActionDialog>
-  );
 }
 
 export function ScanDialog({ cycle, onClose }: P) {

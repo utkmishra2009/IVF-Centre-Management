@@ -5,6 +5,9 @@ import { z } from 'zod';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Banknote,
+  HeartHandshake,
+  Landmark,
+  Syringe,
   BriefcaseMedical,
   CalendarCheck,
   CircleAlert,
@@ -46,6 +49,9 @@ const ROLE_ICON: Record<RoleId, LucideIcon> = {
   receptionist: CalendarCheck,
   billing: Banknote,
   manager: LineChart,
+  ot: Syringe,
+  accounts: Landmark,
+  counsellor: HeartHandshake,
 };
 
 const JOURNEY = ['Registration', 'Assessment', 'Cycle start', 'Stimulation', 'Monitoring', 'Trigger', 'OPU', 'Fertilisation', 'Embryo culture', 'Transfer / freeze', 'Follow-up'];

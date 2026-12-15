@@ -34,7 +34,7 @@ async function tryAdvance(cycleId: string, key: StageKey, note: string) {
 }
 
 /* ------------------------------------------------------------ witnessing */
-export const LAB_WITNESS_ROLES = ['embryologist', 'andrologist', 'specialist', 'nurse', 'admin'];
+export const LAB_WITNESS_ROLES = ['embryologist', 'andrologist', 'specialist', 'nurse', 'ot', 'admin'];
 export function witnessCandidates(excludeId?: string) {
   return USERS.filter((u) => u.active && LAB_WITNESS_ROLES.includes(u.roleId) && u.id !== (excludeId ?? me()));
 }
@@ -365,6 +365,19 @@ export async function prepareIuiSample(cycleId: string, i: { abstinenceDays: num
   return id;
 }
 
+/** Sperm preparation for an analysed IVF / ICSI / IUI sample (andrology worklist). */
+export async function prepareSample(sampleId: string, i: { method: string; postPrepConcentration: number; postPrepMotilityPct: number }): Promise<void> {
+  need('andrology.record');
+  const s = await db.semenSamples.get(sampleId);
+  if (!s) throw new Error('Sample not found.');
+  if (s.status !== 'Analysed') throw new Error(`Sample is ${s.status} — record the analysis first; a sample is prepared once.`);
+  if (s.purpose === 'Diagnostic analysis') throw new Error('A diagnostic sample is not prepared for treatment.');
+  if (!i.method.trim()) throw new Error('Choose the preparation method.');
+  if (!(i.postPrepConcentration > 0) || i.postPrepMotilityPct < 0 || i.postPrepMotilityPct > 100) throw new Error('Enter the post-preparation concentration (> 0) and motility (0–100%).');
+  await db.semenSamples.update(sampleId, { preparationMethod: i.method.trim(), postPrepConcentration: i.postPrepConcentration, postPrepMotilityPct: i.postPrepMotilityPct, status: 'Prepared' });
+  await writeAudit('SemenSample', sampleId, 'Prepared', `${i.method}: ${i.postPrepConcentration} M/mL, ${i.postPrepMotilityPct}% motile`, { prevStatus: 'Analysed', newStatus: 'Prepared' });
+}
+
 export async function performIui(cycleId: string, i: { sampleId: string; volumeMl: number; catheter: string; ease: 'Easy' | 'Moderate' | 'Difficult'; witnessId: string; notes: string }): Promise<string> {
   need('procedure.document');
   const c = await activeCycle(cycleId);
@@ -420,7 +433,7 @@ export async function recordPregnancyMilestone(cycleId: string, m: { kind: 'clin
 
 /* ------------------------------------------------------------ medication timeline */
 const FREQ_TIMES: Record<string, string[]> = { 'Once daily': ['20:00'], 'Twice daily': ['08:00', '20:00'], 'Single dose': ['21:00'] };
-export async function prescribe(cycleId: string, i: { drug: string; category: string; dose: string; route: string; frequency: keyof typeof FREQ_TIMES; startDate: string; days: number }): Promise<string> {
+export async function prescribe(cycleId: string, i: { drug: string; category: string; dose: string; route: string; frequency: keyof typeof FREQ_TIMES; startDate: string; days: number; emrRef?: string }): Promise<string> {
   need('medication.prescribe');
   const c = await activeCycle(cycleId);
   if (!i.drug.trim() || !i.dose.trim()) throw new Error('Drug and dose are entered by the prescribing clinician — both are required.');
@@ -434,7 +447,7 @@ export async function prescribe(cycleId: string, i: { drug: string; category: st
   const id = await nextId('MED', 5);
   const administrations: MedicationOrder['administrations'] = [];
   for (let d = 0; d <= diffDays(end, i.startDate); d++) for (const t of FREQ_TIMES[i.frequency]) administrations.push({ id: `${id}-${d + 1}${t.replace(':', '')}`, date: addDays(i.startDate, d), time: t, status: 'Pending', byUserId: null });
-  await db.medications.add({ id, cycleId, coupleId: c.coupleId, patientId: c.femaleId, drug: i.drug.trim(), category: i.category, dose: i.dose.trim(), route: i.route, frequency: i.frequency, startDate: i.startDate, endDate: end, prescriberId: me(), status: i.startDate <= todayIST() ? 'Active' : 'Upcoming', remarks: '', administrations });
+  await db.medications.add({ id, cycleId, coupleId: c.coupleId, patientId: c.femaleId, drug: i.drug.trim(), category: i.category, dose: i.dose.trim(), route: i.route, frequency: i.frequency, startDate: i.startDate, endDate: end, prescriberId: me(), status: i.startDate <= todayIST() ? 'Active' : 'Upcoming', remarks: i.emrRef ? `From EMR prescription ${i.emrRef}` : '', emrRef: i.emrRef, administrations });
   await writeAudit('Medication', id, 'Prescribed', `${i.drug} ${i.dose} ${i.route}, ${i.frequency} from ${i.startDate} to ${end}`);
   await tryAdvance(cycleId, 'protocol', 'Medication plan prescribed');
   emitAction('medication.prescribed', id);

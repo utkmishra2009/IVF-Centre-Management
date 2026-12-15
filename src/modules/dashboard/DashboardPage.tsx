@@ -85,6 +85,7 @@ function keyStats(m: Metrics, role: RoleId): Stat[] {
     fert: { label: 'Fertilisation checks', value: m.lab.fertilisationPending, sub: 'Oocytes awaiting Day 1', to: '/embryology?view=oocytes&result=Pending' },
     auth: { label: 'Authorisations pending', value: m.ops.authPending.length, sub: 'Embryo dispositions', to: '/embryology?status=Arrested' },
     samples: { label: 'Samples to prepare', value: m.lab.samplesAwaitingPrep, sub: 'Andrology', to: '/andrology?status=Collected' },
+    consents: { label: 'Consents pending', value: m.ops.pendingConsents.length, sub: 'Awaiting signature or verification', to: '/compliance?status=pending' },
     overdue: { label: 'Overdue / missed', value: m.ops.overdue.length + m.ops.missed.length, sub: 'Need a call back', to: '/appointments?view=overdue' },
     collected: { label: 'Collected', value: fmtINRShort(m.finance.collected), sub: 'In selected period', to: '/billing?view=payments' },
     refunds: { label: 'Refunds', value: m.finance.refunds, sub: 'Recorded as negative receipts', to: '/billing?view=payments' },
@@ -99,6 +100,9 @@ function keyStats(m: Metrics, role: RoleId): Stat[] {
     andrologist: ['samples', 'procToday', 'culture'],
     receptionist: ['today', 'overdue', 'couples', 'procToday'],
     billing: ['dues', 'collected', 'refunds', 'couples'],
+    ot: ['procToday', 'proc', 'today'],
+    accounts: ['dues', 'collected', 'refunds', 'couples'],
+    counsellor: ['consents', 'today', 'couples', 'active'],
   };
   return by[role].map((k) => s[k]);
 }
@@ -189,6 +193,9 @@ const ROLE_CHARTS: Record<RoleId, string[]> = {
   andrologist: ['emb', 'opu'],
   receptionist: ['reg', 'type'],
   billing: ['type', 'reg'],
+  ot: ['opu', 'type'],
+  accounts: ['type', 'reg'],
+  counsellor: ['reg', 'type'],
 };
 const ALL_CHARTS = ['status', 'opu', 'type', 'reg', 'emb', 'outcome'];
 

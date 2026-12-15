@@ -1,4 +1,8 @@
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { Plus } from 'lucide-react';
+import { useSession } from '../../store/session';
+import { ReceiveSampleDialog, SampleDrawer } from './SampleActions';
 import { db } from '../../data/db';
 import { useLive } from '../../hooks/useLive';
 import { useLookups } from '../../hooks/useLookups';
@@ -13,13 +17,18 @@ export function AndrologyPage() {
   const [params] = useSearchParams();
   const L = useLookups();
   const samples = useLive(() => db.semenSamples.toArray(), []);
+  const { can } = useSession();
+  const [dlg, setDlg] = useState<null | 'receive'>(null);
+  const [open, setOpen] = useState<string | null>(params.get('sample'));
+  const sel = samples?.find((s) => s.id === open);
   return (
+    <>
     <ModulePage
       module="andrology"
       description={<>Semen samples, analysis and <Term k="SpermPrep">sperm preparation</Term> for diagnostics, IUI, IVF and ICSI. Values are illustrative; interpretation is by the clinician.</>}
-      upcoming="Sample collection, analysis entry, preparation workflow and hand-over to embryology / IUI"
+      actions={<button type="button" className="btn btn--primary" disabled={!can('andrology.record')} title={can('andrology.record') ? undefined : 'Andrologists receive samples'} onClick={() => setDlg('receive')} data-tour="btn-receive-sample"><Plus aria-hidden /> Receive sample</button>}
       tabs={[{ key: 's', label: 'Samples', content: (
-        <DataTable rows={L.ready ? samples : undefined} rowKey={(s) => s.id}
+        <DataTable rows={L.ready ? samples : undefined} rowKey={(s) => s.id} onRowClick={(s) => setOpen(s.id)}
           columns={[
             { key: 'id', header: 'Sample ID', label: 'Sample ID', render: (s) => <IdChip id={s.id} />, sortValue: (s) => s.id },
             { key: 'patient', header: 'Patient', label: 'Patient', render: (s) => (<div><div className="cell-title">{L.patientName(s.patientId)}</div><div className="cell-sub mono">{s.coupleId}{s.cycleId ? ` · ${s.cycleId}` : ''}</div></div>), sortValue: (s) => L.patientName(s.patientId) },
@@ -40,5 +49,8 @@ export function AndrologyPage() {
           exportName="semen-samples" />
       ) }]}
     />
+    {dlg === 'receive' && <ReceiveSampleDialog onClose={() => setDlg(null)} />}
+    {sel && <SampleDrawer s={sel} onClose={() => setOpen(null)} />}
+    </>
   );
 }

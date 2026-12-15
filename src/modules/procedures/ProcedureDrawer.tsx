@@ -1,6 +1,7 @@
 /* Procedure documentation with a live readiness checklist.
    Hard stops (e.g. consent not verified, notes missing) block completion;
    warnings are shown and recorded. Contextual help explains the procedure. */
+import { PrintLink } from '../../components/ui/PrintLink';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CircleHelp } from 'lucide-react';
@@ -38,7 +39,7 @@ export function ProcedureDrawer({ p, onClose }: { p: Procedure; onClose: () => v
   const editable = p.status === 'Scheduled' && can('procedure.document');
   return (
     <Drawer wide title={<>{p.type} · <span className="mono">{p.id}</span></>} subtitle={<>{fmtDate(p.date)} {fmtTime(p.time)} · <Link to={`/patients/${p.coupleId}`}>{p.coupleId}</Link> · {p.cycleId}</>} onClose={onClose}
-      footer={editable ? <><span className="subtle" style={{ fontSize: 12 }}>{blocked ? 'Resolve the hard stops to complete.' : 'Ready to complete.'}</span><span style={{ flex: 1 }} /><button type="button" className="btn btn--primary" disabled={!!blocked} data-tour="btn-complete-procedure" onClick={async () => {
+      footer={editable ? <>{p.type === 'OPU' && <PrintLink kind="opu" id={p.id}>OPU worksheet</PrintLink>}<span className="subtle" style={{ fontSize: 12 }}>{blocked ? 'Resolve the hard stops to complete.' : 'Ready to complete.'}</span><span style={{ flex: 1 }} /><button type="button" className="btn btn--primary" disabled={!!blocked} data-tour="btn-complete-procedure" onClick={async () => {
         try {
           const w = await completeProcedure(p.id, { ...doc, oocytesRetrieved: doc.oocytesRetrieved === '' ? undefined : Number(doc.oocytesRetrieved) });
           toast.success(`${p.type} completed`, w.length ? `${w.length} warning(s) recorded` : 'Documentation complete');
@@ -47,7 +48,7 @@ export function ProcedureDrawer({ p, onClose }: { p: Procedure; onClose: () => v
           if (e instanceof HardStop) setFindings(e.findings);
           else toast.error('Not completed', e instanceof Error ? e.message : String(e));
         }
-      }}>Complete procedure</button></> : undefined}>
+      }}>Complete procedure</button></> : p.type === 'OPU' ? <PrintLink kind="opu" id={p.id}>OPU worksheet</PrintLink> : undefined}>
       <div className="stack">
         <div className="proc-top"><TypeTag type={p.type} /><StatusBadge status={p.status} /><span style={{ flex: 1 }} /><button type="button" className="btn btn--sm btn--ghost" onClick={() => setHelp((x) => !x)} aria-expanded={help}><CircleHelp aria-hidden /> What is {p.type === 'OPU' ? 'OPU' : 'this'}?</button></div>
         {help && h && (

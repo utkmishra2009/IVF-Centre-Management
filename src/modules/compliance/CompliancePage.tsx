@@ -73,7 +73,6 @@ export function CompliancePage() {
     <ModulePage
       module="compliance"
       description={<>Consent records linked to couples, cycles and procedures, plus the centre’s regulatory dashboard. Designed with the <Term k="ART">ART Act</Term> and ART Rules as references — templates are <strong>DEMO – REQUIRES LEGAL VALIDATION</strong>.</>}
-      upcoming="Template editor, document upload and renewal reminders"
       summary={
         <div className="grid grid--2" style={{ marginBottom: 16 }}>
           {(branches ?? []).map((b) => {

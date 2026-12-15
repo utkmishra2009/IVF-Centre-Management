@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Download, Search, X } from 'lucide-react';
 import { EmptyState, SkeletonRows } from '../ui/Misc';
 import { downloadText, toCsv } from '../../utils/csv';
+import { useSession } from '../../store/session';
 
 export interface Column<T> {
   key: string;
@@ -58,6 +59,7 @@ export function DataTable<T>({
   maxHeight?: number;
   tourId?: string;
 }) {
+  const canExport = useSession().can('data.export');
   const [q, setQ] = useState(initialSearch);
   const [active, setActive] = useState<Record<string, string>>(initialFilters);
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
@@ -153,7 +155,7 @@ export function DataTable<T>({
         ))}
         <span className="toolbar__spacer" />
         {toolbar}
-        {exportName && (
+        {exportName && canExport && (
           <button type="button" className="btn btn--sm" onClick={exportCsv} disabled={!filtered.length}>
             <Download aria-hidden /> CSV
           </button>

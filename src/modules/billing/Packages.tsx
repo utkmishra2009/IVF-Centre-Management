@@ -1,4 +1,5 @@
 /* Package master, assignment workflow (compare → review → confirm → invoice) and assignment detail. */
+import { PrintLink } from '../../components/ui/PrintLink';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Minus, PackagePlus, CalendarPlus2, PauseCircle, PlayCircle, Ban, Lock, Receipt, CircleAlert } from 'lucide-react';
@@ -171,6 +172,7 @@ export function AssignmentDrawer({ id, onClose }: { id: string; onClose: () => v
   return (
     <Drawer wide title={<span className="mono">{a.id}</span>} subtitle={<>{a.packageName} · {L.coupleName(a.coupleId)}{a.cycleId ? ` · ${a.cycleId}` : ''}</>} onClose={onClose}
       footer={<div className="drawer-actions">
+        <PrintLink kind="package" id={a.id} tour="btn-package-print" />
         <button type="button" className="btn btn--sm" disabled={!live || !can('billing.invoice')} title={!live ? `Package is ${st}` : undefined} onClick={() => setDlg('charge')}><Receipt aria-hidden /> Charge a service</button>
         <button type="button" className="btn btn--sm" disabled={!['Active', 'On Hold', 'Expired'].includes(st) || !can('billing.approve')} title={!can('billing.approve') ? 'Manager approval rights required' : undefined} onClick={() => setDlg('extend')}><CalendarPlus2 aria-hidden /> Extend validity</button>
         {a.status === 'Active' && <button type="button" className="btn btn--sm" disabled={!can('billing.invoice')} onClick={() => setDlg('hold')}><PauseCircle aria-hidden /> Put on hold</button>}

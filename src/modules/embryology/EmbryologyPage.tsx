@@ -170,8 +170,7 @@ export function EmbryologyPage() {
   return (
     <ModulePage
       module="embryology"
-      description={<>Laboratory record of every <Term k="Oocyte">oocyte</Term> and embryo — maturity, <Term k="2PN">fertilisation</Term>, day-wise development, <Term k="Grading">grading</Term> and <Term k="Disposition">disposition</Term>. Grades are entered by embryologists; the system never grades.</>}
-      upcoming="Oocyte grid, day-wise observation entry and freezing workflow"
+      description={<>Laboratory record of every <Term k="Oocyte">oocyte</Term> and embryo — maturity, <Term k="2PN">fertilisation</Term>, day-wise development, <Term k="Grading">grading</Term> and <Term k="Disposition">disposition</Term>. Grades are entered by embryologists; the system never grades. Day-to-day work happens in each cycle’s <strong>workbench</strong> (open a row’s cycle).</>}
       actions={
         can('lab.fertilisation') && pendingHere.length > 0 && pendingCycle ? (
           <button type="button" className="btn btn--primary" data-tour="btn-record-fert" onClick={() => setFertOpen(true)}>

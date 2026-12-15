@@ -73,10 +73,3 @@ export function savePdf(doc: jsPDF, name: string): string {
   doc.save(file);
   return file;
 }
-/** Open the PDF in a new tab with the print dialog. Falls back to download if pop-ups are blocked. */
-export function printPdf(doc: jsPDF, name: string): 'opened' | 'downloaded' {
-  doc.autoPrint();
-  const w = window.open(String(doc.output('bloburl')), '_blank');
-  if (!w) { doc.save(`${name}.pdf`); return 'downloaded'; }
-  return 'opened';
-}

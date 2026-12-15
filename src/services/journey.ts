@@ -95,7 +95,7 @@ export function computeJourney(d: CoupleData, cycle: TreatmentCycle | undefined)
         st.docs = [{ label: 'Female assessment final', done: fF }, { label: 'Male assessment final', done: mF }, { label: 'Investigations recorded', done: d.investigations.length > 0 }];
         st.summary = `${d.assessments.length} assessment(s), ${d.investigations.length} investigation(s)`;
         st.records = d.assessments.map((a) => ({ label: `${a.kind === 'female' ? 'Female' : 'Male'} assessment ${a.id}`, to: `/clinical?q=${a.id}`, status: a.state }));
-        st.next = st.state === 'Completed' ? undefined : 'Finalise both partner assessments.';
+        st.next = st.state === 'Completed' ? undefined : 'Finalise both partner assessments in the EMR (Clinical tab → Consultation in EMR).';
         break;
       }
       case 'planning': {

@@ -1,3 +1,4 @@
+import { PrintLink } from '../../components/ui/PrintLink';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarPlus, ChevronLeft, ChevronRight, Footprints, Clock4, UsersRound } from 'lucide-react';
@@ -231,6 +232,7 @@ export function AppointmentsPage() {
       module="appointments"
       description="Book, confirm, check in and track every visit — linked to the patient, couple, cycle, package and bill."
       actions={<>
+        <PrintLink kind="schedule" id="today" className="btn">Today’s schedule</PrintLink>
         <Link to="/appointments/book?walkin=1" className={`btn ${canBook ? '' : 'is-disabled'}`} aria-disabled={!canBook} title={canBook ? 'Register a patient who is here now' : 'Your role cannot book appointments'} onClick={(e) => !canBook && e.preventDefault()} data-tour="btn-walkin"><Footprints aria-hidden /> Walk-in</Link>
         <Link to="/appointments/book" className={`btn btn--primary ${canBook ? '' : 'is-disabled'}`} aria-disabled={!canBook} title={canBook ? undefined : 'Your role cannot book appointments'} onClick={(e) => !canBook && e.preventDefault()} data-tour="btn-book"><CalendarPlus aria-hidden /> Book appointment</Link>
       </>}

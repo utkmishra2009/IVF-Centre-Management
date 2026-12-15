@@ -125,7 +125,10 @@ Press **Ctrl/⌘ + K** (or `/`) to search by name, phone, Couple ID, Patient ID,
 | Workflow validations | Everywhere (hard stop / warning / info) | `src/services/operations.ts`, `src/services/config.ts` |
 | My Pending Tasks & smart alerts | Sidebar → My tasks; bell | `src/services/tasks.ts`, `src/modules/tasks/TasksPage.tsx` |
 | Configuration masters | Administration → Configuration | `src/modules/administration/ConfigPanel.tsx` |
-| Test Lab (320 executable scenarios) | Demo Centre → Test Lab (suites: Core clinical / Clinical & lab release / Front office & billing) | `src/services/testing/engine.ts`, `library.ts`, `commerce.ts`, `labTests.ts` |
+| Developer handover (architecture, HMIS/EMR ownership, APIs) | `DEVELOPER_HANDOVER.md` | — |
+| Simulated Sofscript EMR (consultation, prescription, investigation order, clinical record) | Couple 360° → Clinical, cycle → Prescribe in EMR | `src/modules/emr/EmrPage.tsx`, `src/services/integrations/emr.ts` |
+| A4 print preview (15 documents) | Print buttons across the app (`/print/:kind/:id`) | `src/modules/print/*` |
+| Test Lab (340 executable scenarios) | Demo Centre → Test Lab (suites: Core clinical / Clinical & lab release / Front office & billing) | `src/services/testing/engine.ts`, `library.ts`, `commerce.ts`, `labTests.ts` |
 | Cycle cockpit (next step, follicle chart, dose timeline, trigger, transfer, IUI, outcome, freeze-all) | Treatment cycles → open a cycle (`/cycles?cycle=ID`) | `src/modules/treatment-cycles/CycleCockpit.tsx`, `CycleActions.tsx`, `CycleCharts.tsx` |
 | OPU egg grading (embryologists) | Cycle → “Grade eggs” (`/embryology/opu/:cycleId`) | `src/modules/embryology/OpuGradingPage.tsx` |
 | Embryology workbench (Day 0–6) | Cycle → Lab → “Open embryo workbench” (`/embryology/workbench/:cycleId`) | `src/modules/embryology/WorkbenchPage.tsx` |

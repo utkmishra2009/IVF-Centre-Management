@@ -1,6 +1,6 @@
 # Implementation checklist
 
-Last updated: **14-Dec-2026** · Batch 1 + IVF Academy + Demo Data engine + UX polish + Master Enhancement + Appointments, Billing, Packages & Estimation + **Clinical & Lab release**
+Last updated: **15-Dec-2026** · … + Clinical & Lab release + **Product consolidation (HMIS/EMR boundary, 11-role RBAC, print, Demo Centre)** — see `DEVELOPER_HANDOVER.md`
 
 Legend: ✅ done · 🟡 live register (real, linked data; full entry forms in the batch shown) · ⏳ scheduled · 🔌 simulated / mock
 
@@ -9,9 +9,9 @@ Legend: ✅ done · 🟡 live register (real, linked data; full entry forms in t
 | Item | Result |
 | --- | --- |
 | `npm run build` (tsc strict + Vite) | ✅ success |
-| `npm test` | ✅ 10 files · 50 tests passing — including the scenario suite, which executes all **320** Test Lab scenarios (149 core clinical + 115 appointment / billing / package / estimate + 56 clinical & lab) and verifies the demo data is unchanged afterwards |
-| Browser walkthrough of every guided flow (Playwright, production build) | ✅ 67 / 67 flows complete — journey (23 stages), 23 tutorials with real transactions (incl. egg grading → insemination, culture day, plan & freeze, trigger, cycle review, IUI hand-over andrology → specialist, LN2 refill, renew & bill, outcome), 8 role tours, 30 scenario demos, 5 library demos; no console errors |
-| Route sweep | ✅ 682 route-views (8 roles × 62 routes at 1366 px + 375 / 1024 / 1920 px, incl. cycle cockpit tabs, OPU grading, workbench, tank map / LN2 / alarms / renewals, lab masters) — no console errors, no empty pages; horizontal overflow found on the dose timeline and workbench grid at 375 / 1024 px was fixed and re-checked |
+| `npm test` | ✅ 9 files · 49 tests passing — including the scenario suite, which executes all **340** Test Lab scenarios (149 core clinical + 115 appointment / billing / package / estimate + 56 clinical & lab + 20 EMR / print / access) and verifies the demo data is unchanged afterwards |
+| Browser walkthrough of every guided flow (Playwright, production build) | ✅ 72 / 72 flows complete — journey (23 stages), 25 tutorials with real transactions (incl. product tour, EMR hand-off IVF → EMR → IVF, egg grading, culture day, plan & freeze, trigger, IUI hand-over, LN2 refill, renew & bill, outcome), 11 role tours, 30 scenario demos, 5 library demos; no console errors |
+| Route sweep | ✅ 1,134 route-views (11 roles × 82 routes at 1366 px + 375 / 1024 / 1920 px, incl. the 4 simulated EMR screens and 13 print documents) — no console errors, no empty pages; horizontal overflow of wide print tables at 375 px fixed and re-checked |
 
 ## Batch status
 
@@ -24,6 +24,7 @@ Legend: ✅ done · 🟡 live register (real, linked data; full entry forms in t
 | — | **Master Enhancement** (HMIS integration, Couple 360°, journey, consents, Demo Centre testing, configuration) | ✅ phases 1–7 — see below |
 | — | **Appointments, Billing, Packages & Billing Estimation** (two briefs) | ✅ phases A–F — see below |
 | — | **Clinical & Lab** (oocyte grading, embryology workbench, IUI, cryo tanks, cycles & monitoring) | ✅ phases L1–L6 — see below |
+| — | **Product consolidation** (HMIS/EMR systems of record, RBAC, print, Demo Centre, handover) | ✅ phases P1–P7 — see below |
 | 2 | Patient & couple editing, clinical assessment forms | ⏳ (registration, full appointment management already live) |
 | 3 | Cycle creation & stage completion, medication orders, monitoring entry, procedure documentation | ✅ cycle cockpit: prescribe, scans, review, trigger, transfer, IUI, hold / resume / cancel / freeze-all / close, outcomes |
 | 4 | Oocyte grid, day-wise observation entry, grading forms | ✅ OPU grading wizard + embryology workbench |
@@ -31,6 +32,41 @@ Legend: ✅ done · 🟡 live register (real, linked data; full entry forms in t
 | 6 | Package master editing UI, report builder | ⏳ (invoices, payments, refunds, packages, estimates, real PDF already live) |
 | 8 | Final QA, code-splitting, Slate deployment | ⏳ |
 
+
+## Product consolidation — phase report (15-Dec-2026)
+
+Rules applied throughout: no feature proliferation, no fake functionality, no unnecessary backend complexity.
+
+### P1 — Audit (findings acted on)
+- Clinical assessment UI was a read-only register with a "coming soon" banner, but the journey required finalised assessments → resolved by the **EMR hand-off** (assessment written in the EMR, read-only in IVF).
+- Prescribing lived in the IVF cockpit (duplicate of EMR responsibility) → moved to **Prescribe in EMR**; signed EMR prescriptions arrive on the IVF dose timeline with their `EMR-RX` reference.
+- Seven "What’s coming" placeholders were stale or unbuilt → removed; real gaps are listed in the handover.
+- Andrology had no entry screens → receive / analysis / preparation added (existing validated services).
+- Estimate and invoice "Print" opened a PDF pop-up that is blocked in many hosts → replaced by the A4 print preview (browser print); PDF download kept.
+- CSV export was available to every role → gated by `data.export`.
+
+### P2 — HMIS / EMR boundaries
+- ✅ `services/integrations/emr.ts`: context launch (patient, UHID, couple, cycle, encounter, user, return), read-only summary, simulated writes behind the integration gate; EMR added to the simulation switchboard
+- ✅ Simulated EMR screens `/emr/*` with distinct chrome, simulation banner, retry on failure and **Return to IVF application**
+- ✅ Launch points: Couple 360° Clinical tab (EMR summary card), cycle cockpit, appointment in consultation, Clinical records (EMR) register
+- ✅ Ownership matrix and replacement points in `DEVELOPER_HANDOVER.md` §3–§5
+
+### P3 — Navigation & RBAC
+- ✅ Groups: Work · Patients & couples · IVF operations · Laboratory · Finance & compliance · Learn & demo · Administration
+- ✅ 11 roles (added OT/Procedure Staff, Accounts Manager, Counsellor) with dashboards, quick actions, bottom tabs, role tours and logins; `document.print`, `data.export` verbs; one `canPrint()` rule for buttons and the print page
+
+### P4 — Print management
+- ✅ `/print/:kind/:id` A4 preview + browser print for 15 document kinds (see handover §14), each with identifiers, reference, print time, signatures and DEMO footer
+
+### P5 — Demo Centre
+- ✅ Four sections: Guided product tour · Complete IVF journey · Department demonstrations (role days, front office & billing, clinical & lab) · Scenario testing
+- ✅ New walkthroughs: product tour (9 stops), EMR hand-off (IVF → EMR → IVF, guide continues inside the EMR screen), OT / Accounts / Counsellor role tours; the journey now runs as Administrator regardless of the previous role
+
+### P6 — Tests
+- ✅ 20 new scenarios (EMR 9, Print 7, Access 4) — total **340**, all passing in `npx vitest run`
+
+### P7 — Handover
+- ✅ `DEVELOPER_HANDOVER.md` — 20 sections: architecture, ownership, permissions, inventory, workflows, rules, entities, appointment/consent/billing logic, print inventory, test results, API and integration requirements, limitations, remaining work, backend sequence
 
 ## Clinical & Lab release — phase report (14-Dec-2026)
 
@@ -237,6 +273,8 @@ Design goal: one obvious next step per screen, pre-filled normal values, bulk en
 Register couple (with duplicate prevention) · prescribe · scans (incl. FET lining) · trigger · OPU egg grading · insemination · culture-day grading · embryo plan · freeze at suggested position · transfer (fresh / FET) · thaw with label scan · IUI sample prep + insemination · freeze-all · hold / resume / cancel / close cycle · pregnancy milestones · LN2 log · tank alarms & maintenance · storage move · renew & bill · book / confirm / check in / start / complete / reschedule / cancel / no-show / walk-in · collect / waive fee · invoices, payments, advances, allocations, discounts, refunds · package assign / utilise / extend / hold / close / cancel · estimates (create, generate, share, acknowledge, revise, convert) · scan review with documented decision · record medication dose · fertilisation check (creates embryos for 2PN only) · two-person disposition authorisation · consent sign + verify (unblocks procedure) · record payment (balance-checked) · master configuration
 
 ## Known limitations
+
+- **Product consolidation:** the EMR screens are simulations of the existing Sofscript EMR; no EMR or HMIS API is connected. Consent template text editing and a cross-module report builder are not built (see handover §19).
 
 - **Clinical & Lab release:** grading masters, stage lists, the overall-grade pre-fill (count of non-normal features), trigger → OPU / IUI timing, beta-hCG day and LN2 thresholds are illustrative demo values — validate with the embryology lead and IVF specialists. Tank levels and alarms are entered by staff (no sensor / probe integration). Witnessing is a recorded second person, not an RFID / barcode witnessing system. Andrology rebuild, sperm donor bank, egg donation and surrogacy are not part of this release.
 

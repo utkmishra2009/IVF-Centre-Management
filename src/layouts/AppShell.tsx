@@ -314,6 +314,19 @@ const QUICK: Record<RoleId, Quick[]> = {
     { label: 'Reports', sub: 'Clinical, lab and financial', to: '/reports', module: 'reports' },
     { label: 'Active cycles', sub: 'Pipeline by stage', to: '/cycles?status=Active', module: 'cycles' },
   ],
+  ot: [
+    { label: 'Today’s theatre list', sub: 'Readiness checks per procedure', to: '/procedures?view=today', module: 'procedures' },
+    { label: 'Print OPU worksheets', sub: 'For today’s pick-ups', to: '/procedures?type=OPU', module: 'procedures' },
+  ],
+  accounts: [
+    { label: 'Approvals & refunds', sub: 'Discounts, waivers, refunds', to: '/billing?view=refunds', module: 'billing', action: 'billing.approve' },
+    { label: 'Outstanding dues', sub: 'Open invoices', to: '/billing?view=dues', module: 'billing' },
+    { label: 'Financial reports', sub: 'Collections and dues', to: '/reports', module: 'reports' },
+  ],
+  counsellor: [
+    { label: 'Consents to explain', sub: 'Pending signature', to: '/compliance?status=pending', module: 'compliance' },
+    { label: 'Cost estimates', sub: 'Walk couples through costs', to: '/billing?view=estimates', module: 'billing' },
+  ],
 };
 
 function QuickActions() {
@@ -398,6 +411,9 @@ const TAB_PRIORITY: Record<RoleId, ModuleKey[]> = {
   receptionist: ['patients', 'appointments'],
   billing: ['billing', 'patients'],
   manager: ['reports', 'cycles'],
+  ot: ['procedures', 'patients'],
+  accounts: ['billing', 'reports'],
+  counsellor: ['patients', 'compliance'],
 };
 
 const TAB_LABEL: Partial<Record<ModuleKey, string>> = { dashboard: 'Today', patients: 'Couples', appointments: 'Visits', cycles: 'Cycles', academy: 'Academy', embryology: 'Embryos', cryostorage: 'Cryo', andrology: 'Andrology', billing: 'Billing', reports: 'Reports' };

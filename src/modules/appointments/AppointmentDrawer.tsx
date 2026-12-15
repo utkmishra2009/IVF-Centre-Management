@@ -1,3 +1,4 @@
+import { PrintLink } from '../../components/ui/PrintLink';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarCheck2, CalendarClock, CircleSlash, IndianRupee, Play, Ban, UserCheck, CheckCheck, BadgePercent, MessageSquare } from 'lucide-react';
@@ -9,6 +10,7 @@ import { useSession } from '../../store/session';
 import { useToast } from '../../store/toast';
 import { db } from '../../data/db';
 import { useLive } from '../../hooks/useLive';
+import { EmrLaunch } from '../../components/ui/EmrLaunch';
 import { confirmAppointment, startConsultation, completeAppointment, queue, typeName } from '../../services/scheduling';
 import { fmtDate, fmtDateTime, fmtINR, fmtTime, todayIST } from '../../utils/format';
 import { ApptStatus, apptLabel, CancelDialog, CheckInDialog, CollectFeeDialog, errText, FeeTag, NoShowDialog, RescheduleDialog, WaiveFeeDialog } from './shared';
@@ -48,9 +50,11 @@ export function AppointmentDrawer({ id, onClose, onOpen }: { id: string; onClose
     <Drawer wide title={<span className="mono">{a.id}</span>} subtitle={<>{name} · {typeName(a)} · {fmtDate(a.date)} {fmtTime(a.time)}</>} onClose={onClose}
       footer={
         <div className="drawer-actions" data-tour="appt-actions">
+          {!['Cancelled', 'Rescheduled'].includes(a.status) && <PrintLink kind="appointment" id={a.id}>Confirmation</PrintLink>}
           <Act show={a.status === 'Scheduled'} why={role(canManage)} onClick={() => run(() => confirmAppointment(a.id), 'Confirmed')}><CalendarCheck2 aria-hidden /> Confirm</Act>
           <Act show={open} primary why={!canFront ? 'Your role cannot check patients in' : a.date !== today ? (a.date > today ? 'Check-in opens on the appointment day' : 'Past date — reschedule or mark no-show') : null} onClick={() => setDlg('checkin')} tour="btn-checkin"><UserCheck aria-hidden /> Check in</Act>
           <Act show={a.status === 'Waiting' || a.status === 'Arrived'} primary why={role(canClin)} onClick={() => run(() => startConsultation(a.id), 'Consultation started')}><Play aria-hidden /> Start consultation</Act>
+          {a.status === 'In Consultation' && can('clinical.write') && <EmrLaunch screen="consultation" patientId={a.patientId} cycleId={a.cycleId ?? undefined} encounterId={a.id} className="btn btn--primary" tour="btn-consult-emr">Write note in EMR</EmrLaunch>}
           <Act show={['Waiting', 'Arrived', 'In Consultation'].includes(a.status)} why={role(canClin)} onClick={() => run(() => completeAppointment(a.id), 'Completed')}><CheckCheck aria-hidden /> Complete</Act>
           <Act show={open || a.status === 'No Show'} why={!canManage ? 'Your role cannot reschedule' : (a.rescheduleCount ?? 0) >= 2 ? 'Reschedule limit reached' : null} onClick={() => setDlg('reschedule')}><CalendarClock aria-hidden /> Reschedule</Act>
           <Act show={feeOpen} why={role(can('billing.payment'))} onClick={() => setDlg('fee')}><IndianRupee aria-hidden /> Collect {fmtINR(a.fee ?? 0)}</Act>

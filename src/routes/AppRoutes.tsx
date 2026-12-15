@@ -29,6 +29,8 @@ import { FinalAssessmentPage, LessonPage } from '../modules/academy/LessonPage';
 import { DemoCentrePage } from '../modules/demo-mode/DemoCentrePage';
 import { AdministrationPage } from '../modules/administration/AdministrationPage';
 import { SettingsPage } from '../modules/settings/SettingsPage';
+import { EmrPage } from '../modules/emr/EmrPage';
+import { PrintPage } from '../modules/print/PrintPage';
 import { EmptyState } from '../components/ui/Misc';
 import { NAV_BY_KEY } from '../config/navigation';
 import { ROLE_ACCESS, type ModuleKey } from '../config/permissions';
@@ -82,6 +84,10 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      {/* Simulated Sofscript EMR — its own chrome, outside the IVF shell */}
+      <Route path="/emr/:screen" element={<RequireAuth><EmrPage /></RequireAuth>} />
+      {/* A4 print preview — outside the shell so only the document prints */}
+      <Route path="/print/:kind/:id" element={<RequireAuth><PrintPage /></RequireAuth>} />
       <Route element={<RequireAuth><AppShell /></RequireAuth>}>
         <Route index element={<Home />} />
         <Route path="patients/:coupleId" element={<Guard module="patients"><CoupleWorkspace /></Guard>} />

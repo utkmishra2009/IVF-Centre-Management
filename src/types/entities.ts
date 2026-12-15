@@ -16,7 +16,10 @@ export type RoleId =
   | 'andrologist'
   | 'receptionist'
   | 'billing'
-  | 'manager';
+  | 'manager'
+  | 'ot'
+  | 'accounts'
+  | 'counsellor';
 
 export interface Role {
   id: RoleId;
@@ -233,7 +236,7 @@ export interface Investigation {
   referenceRange: string;
   date: ISODate;
   status: 'Ordered' | 'Resulted' | 'Reviewed';
-  source: 'In-house (mock LIS)' | 'External report';
+  source: 'In-house (mock LIS)' | 'External report' | 'EMR order';
 }
 
 /* ---------- Treatment cycles ---------- */
@@ -340,6 +343,8 @@ export interface MedicationOrder {
   prescriberId: string;
   status: MedicationStatus;
   remarks: string;
+  /** Prescriptions are written in the EMR (system of record); this is its reference. */
+  emrRef?: string;
   administrations: MedicationAdministration[];
 }
 

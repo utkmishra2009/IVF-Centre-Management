@@ -38,6 +38,7 @@ export type ActionType =
   | 'medication.prescribed'
   | 'cycle.thawed'
   | 'outcome.recorded'
+  | 'emr.saved'
   | 'refund.approved';
 
 export function emitAction(type: ActionType, id: string) {

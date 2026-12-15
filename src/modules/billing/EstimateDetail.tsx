@@ -1,7 +1,7 @@
 /* Estimate document: A4 preview, real PDF, share (simulated), acknowledge, revise with change highlighting, convert, compare. */
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Copy, Download, Printer, Send, CheckCircle2, GitBranch, Files, Ban, ReceiptText, PenLine, CircleAlert, BarChart3 } from 'lucide-react';
+import { Copy, Download, Send, CheckCircle2, GitBranch, Files, Ban, ReceiptText, PenLine, CircleAlert, BarChart3 } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Dialog } from '../../components/ui/Overlay';
 import { StatusBadge } from '../../components/ui/Badge';
@@ -16,7 +16,8 @@ import { acknowledgeEstimate, cancelEstimate, compareWithActual, convertToInvoic
 import { estimatePdf } from '../../services/billing/pdf';
 import { fmtDate, fmtDateTime } from '../../utils/format';
 import { EstimateSheet } from './EstimateSheet';
-import { errText, money, pdfCtx, printPdf, savePdf } from './shared';
+import { errText, money, pdfCtx, savePdf } from './shared';
+import { PrintLink } from '../../components/ui/PrintLink';
 import type { Estimate } from '../../types/entities';
 
 type Dlg = null | 'share' | 'ack' | 'convert' | 'cancel';
@@ -61,11 +62,10 @@ export function EstimateDetail() {
     setErr(null);
     try { const r = await f(); toast.success(ok, msg?.(r)); setDlg(null); return r; } catch (x) { setErr(errText(x)); return undefined; }
   };
-  const pdf = async (print?: boolean) => {
+  const pdf = async () => {
     try {
       const doc = await estimatePdf(e, c, await pdfCtx(e.coupleId), L.userName(e.createdById));
-      if (print) { const r = printPdf(doc, `${e.id}-v${e.version}`); toast.info(r === 'opened' ? 'Print preview opened in a new tab' : 'Pop-up blocked — PDF downloaded instead'); }
-      else toast.success('PDF downloaded', savePdf(doc, `${e.id}-v${e.version}`));
+      toast.success('PDF downloaded', savePdf(doc, `${e.id}-v${e.version}`));
     } catch (x) { toast.error('PDF not generated', errText(x)); }
   };
   const live = ['Generated', 'Shared', 'Pending Discussion'].includes(st);
@@ -90,7 +90,8 @@ export function EstimateDetail() {
           <button type="button" className="btn" disabled={!canEdit} onClick={() => nav(`/billing/estimates/new?edit=${e.id}`)}><PenLine aria-hidden /> Edit draft</button>
         </>}
         <button type="button" className="btn" onClick={() => pdf()} data-tour="btn-estimate-pdf"><Download aria-hidden /> PDF</button>
-        <button type="button" className="btn" onClick={() => pdf(true)}><Printer aria-hidden /> Print</button>
+        <PrintLink kind="estimate" id={e.id} className="btn" tour="btn-estimate-print" />
+        <PrintLink kind="estimate-actual" id={e.id} className="btn">Estimate vs actual</PrintLink>
         <button type="button" className="btn" disabled={!live || !canEdit} title={why(live, st === 'Expired' ? 'Expired — revise first' : `Not shareable while ${st}`)} onClick={() => setDlg('share')}><Send aria-hidden /> Share</button>
         <button type="button" className="btn" disabled={!live || !canEdit} title={why(live, st === 'Expired' ? 'Expired — revise to issue a current version' : `Cannot acknowledge a ${st} estimate`)} onClick={() => { setBy(`${d.female.firstName} ${d.female.lastName}`); setDlg('ack'); }} data-tour="btn-ack"><CheckCircle2 aria-hidden /> Acknowledge</button>
         <button type="button" className="btn" disabled={!(st === 'Accepted' || st === 'Expired') || !!e.convertedInvoiceId || !canEdit} title={e.convertedInvoiceId ? `Already converted to ${e.convertedInvoiceId}` : why(st === 'Accepted' || st === 'Expired', 'Only an accepted estimate can be converted')} onClick={() => { setPicked([...billable.map((i) => i.serviceCode), ...(e.method === 'Package' ? ['PACKAGE'] : [])]); setDlg('convert'); }} data-tour="btn-convert"><ReceiptText aria-hidden /> Convert to invoice</button>

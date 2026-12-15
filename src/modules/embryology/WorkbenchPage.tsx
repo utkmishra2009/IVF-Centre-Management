@@ -1,5 +1,6 @@
 /* Embryology workbench — one screen for a cycle's eggs and embryos, Day 0 to Day 6.
    The screen shows only the task that is due now: inseminate → Day-1 check → daily grading → plan → freeze / transfer. */
+import { PrintLink } from '../../components/ui/PrintLink';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CircleCheck, FlaskConical, Info, Snowflake, Syringe, Trash2 } from 'lucide-react';
@@ -72,6 +73,7 @@ export function WorkbenchPage() {
         <div>
           <span className="eyebrow">Embryology workbench</span>
           <h1>{L.coupleName(c.coupleId)}</h1>
+          <PrintLink kind="embryology" id={cycleId} className="btn btn--sm btn--ghost flowpage__print">Embryology report</PrintLink>
           <p className="subtle"><span className="mono">{cycleId}</span> · {c.type}{opuDate && <> · egg pick-up {fmtDate(opuDate)} · today is <strong>Day {today}</strong></>}{c.freezeAll && <> · <span className="badge badge--info"><Snowflake size={12} aria-hidden /> Freeze-all</span></>}</p>
         </div>
       </div>

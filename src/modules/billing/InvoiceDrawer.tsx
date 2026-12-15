@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BadgePercent, Ban, CircleAlert, Download, HandCoins, Printer, ReceiptText, RotateCcw, Undo2, Wallet, PlusCircle, ArrowRightLeft } from 'lucide-react';
+import { BadgePercent, Ban, CircleAlert, Download, HandCoins, ReceiptText, RotateCcw, Undo2, Wallet, PlusCircle, ArrowRightLeft } from 'lucide-react';
 import { Drawer } from '../../components/ui/Overlay';
 import { StatusBadge } from '../../components/ui/Badge';
 import { useLookups } from '../../hooks/useLookups';
@@ -12,7 +12,8 @@ import { recordPayment } from '../../services/workflows';
 import { addInvoiceLine, advanceBalance, collectPayment, allocateAdvance, applyDiscount, cancelInvoice, decideDiscount, decideRefund, invoiceCalc, issueInvoice, processRefund, refundable, requestRefund } from '../../services/billing/service';
 import { invoicePdf } from '../../services/billing/pdf';
 import { fmtDate, fmtDateTime } from '../../utils/format';
-import { errText, money, pdfCtx, printPdf, savePdf, ServiceSearch } from './shared';
+import { errText, money, pdfCtx, savePdf, ServiceSearch } from './shared';
+import { PrintLink } from '../../components/ui/PrintLink';
 import type { Payment } from '../../types/entities';
 
 export function InvoiceDrawer({ id, onClose }: { id: string; onClose: () => void }) {
@@ -52,11 +53,10 @@ export function InvoiceDrawer({ id, onClose }: { id: string; onClose: () => void
     setErr(null); setBusy(true);
     try { const r = await f(); toast.success(ok, msg?.(r)); return true; } catch (e) { setErr(errText(e)); toast.error('Not done', errText(e)); return false; } finally { setBusy(false); }
   };
-  const pdf = async (print?: boolean) => {
+  const pdf = async () => {
     try {
       const doc = await invoicePdf(inv, c, await pdfCtx(inv.coupleId), d.payments.filter((p) => p.amount > 0).map((p) => ({ id: p.id, date: p.date, mode: p.mode, amount: p.amount, ref: p.reference })));
-      if (print) { const r = printPdf(doc, inv.id); toast.info(r === 'opened' ? 'Print preview opened' : 'Pop-up blocked — PDF downloaded instead', inv.id); }
-      else toast.success('PDF downloaded', savePdf(doc, inv.id));
+      toast.success('PDF downloaded', savePdf(doc, inv.id));
     } catch (e) { toast.error('PDF not generated', errText(e)); }
   };
   const pd = inv.pendingDiscount;
@@ -64,7 +64,7 @@ export function InvoiceDrawer({ id, onClose }: { id: string; onClose: () => void
     <Drawer wide title={<span className="mono">{inv.id}</span>} subtitle={<>{L.coupleName(inv.coupleId)} · {fmtDate(inv.date)}{inv.cycleId ? ` · ${inv.cycleId}` : ''}</>} onClose={onClose}
       footer={<div className="drawer-actions">
         <button type="button" className="btn btn--sm" onClick={() => pdf()} data-tour="btn-invoice-pdf"><Download aria-hidden /> Download PDF</button>
-        <button type="button" className="btn btn--sm" onClick={() => pdf(true)}><Printer aria-hidden /> Print</button>
+        <PrintLink kind="invoice" id={inv.id} tour="btn-invoice-print" />
         {inv.status === 'Draft' && <button type="button" className="btn btn--sm btn--primary" disabled={!can('billing.invoice')} onClick={() => act(() => issueInvoice(inv.id), 'Invoice generated')}>Generate invoice</button>}
       </div>}>
       <div className="stack">
@@ -116,7 +116,7 @@ export function InvoiceDrawer({ id, onClose }: { id: string; onClose: () => void
               {d.payments.map((p) => (
                 <li key={p.id}><span className={`ledger__ico ${p.amount < 0 ? 'is-refund' : ''}`}>{p.amount < 0 ? <Undo2 /> : <HandCoins />}</span>
                   <span><strong className="mono">{p.id}</strong><span className="subtle">{fmtDate(p.date)} · {p.mode}{p.simulatedGateway ? ' (simulated gateway)' : ''} · {p.reference}{p.note ? ` · ${p.note}` : ''}</span></span>
-                  <strong className={`money ${p.amount < 0 ? 'money--neg' : ''}`}>{money(p.amount)}</strong></li>
+                  <strong className={`money ${p.amount < 0 ? 'money--neg' : ''}`}>{money(p.amount)}</strong><PrintLink kind="receipt" id={p.id} className="btn btn--sm btn--ghost">Receipt</PrintLink></li>
               ))}
               {d.allocs.map((a) => (
                 <li key={a.id}><span className="ledger__ico is-alloc"><ArrowRightLeft /></span><span><strong className="mono">{a.id}</strong><span className="subtle">From advance {a.paymentId} · {fmtDateTime(a.at)}</span></span><strong className="money">{money(a.amount)}</strong></li>

@@ -9,6 +9,7 @@ import { IdChip } from '../../components/ui/IdChip';
 import { Term } from '../../components/ui/Term';
 import { fmtDate } from '../../utils/format';
 import { GLOSSARY_BY_KEY } from '../academy/glossary';
+import { EmrLaunch } from '../../components/ui/EmrLaunch';
 
 export function ClinicalPage() {
   const [params] = useSearchParams();
@@ -18,8 +19,7 @@ export function ClinicalPage() {
   return (
     <ModulePage
       module="clinical"
-      description="Female and male fertility assessments, investigations and the working diagnosis. All values are illustrative demo values, not medical reference recommendations."
-      upcoming="Structured assessment forms with draft/finalise, diagnosis, treatment plan, investigation linking and reusable templates"
+      description="Read-only view of clinical records held in the Sofscript EMR (simulated): assessments, diagnoses and investigations. Notes, prescriptions and orders are written in the EMR — use “Open in EMR”. Values are illustrative demo values."
       tabs={[
         { key: 'assessments', label: 'Assessments', count: assessments?.length, content: (
           <DataTable rows={L.ready ? assessments : undefined} rowKey={(a) => a.id}
@@ -31,6 +31,7 @@ export function ClinicalPage() {
               { key: 'author', header: 'Clinician', label: 'Clinician', render: (a) => L.userName(a.authorId), sortValue: (a) => L.userName(a.authorId), hideOnMobile: true },
               { key: 'date', header: 'Date', label: 'Date', render: (a) => fmtDate(a.date), sortValue: (a) => a.date },
               { key: 'state', header: 'State', label: 'State', render: (a) => <StatusBadge status={a.state} />, sortValue: (a) => a.state },
+              { key: 'emr', header: '', label: 'EMR', render: (a) => <EmrLaunch screen="consultation" patientId={a.patientId} className="btn btn--sm btn--ghost">Open in EMR</EmrLaunch>, csv: () => '' },
             ]}
             searchText={(a) => `${a.id} ${a.coupleId} ${a.patientId} ${L.patientName(a.patientId)} ${a.diagnosis}`}
             initialSearch={params.get('q') ?? ''}
@@ -47,6 +48,7 @@ export function ClinicalPage() {
               { key: 'date', header: 'Date', label: 'Date', render: (i) => fmtDate(i.date), sortValue: (i) => i.date },
               { key: 'source', header: 'Source', label: 'Source', render: (i) => <span className="subtle">{i.source}</span>, csv: (i) => i.source, hideOnMobile: true },
               { key: 'status', header: 'Status', label: 'Status', render: (i) => <StatusBadge status={i.status} />, sortValue: (i) => i.status },
+              { key: 'emr', header: '', label: 'EMR', render: (i) => <EmrLaunch screen="record" patientId={i.patientId} className="btn btn--sm btn--ghost">Open in EMR</EmrLaunch>, csv: () => '' },
             ]}
             searchText={(i) => `${i.test} ${i.coupleId} ${i.patientId} ${L.patientName(i.patientId)}`}
             filters={[{ key: 'test', label: 'Test', options: ['AMH', 'FSH', 'LH', 'E2', 'TSH', 'PRL', 'AFC', 'BHCG'].map((t) => ({ value: t, label: t })), test: (i, v) => i.test === v }]}

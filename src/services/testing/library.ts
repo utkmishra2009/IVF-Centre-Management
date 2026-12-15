@@ -396,5 +396,6 @@ export const TESTS: TestCase[] = [
 
 import { COMMERCE_TESTS } from './commerce';
 import { LAB_TESTS } from './labTests';
-TESTS.push(...COMMERCE_TESTS, ...LAB_TESTS);
+import { INTEGRATION_TESTS } from './integrationTests';
+TESTS.push(...COMMERCE_TESTS, ...LAB_TESTS, ...INTEGRATION_TESTS);
 export const TEST_BY_ID = Object.fromEntries(TESTS.map((t) => [t.id, t])) as Record<string, TestCase>;

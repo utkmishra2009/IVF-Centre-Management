@@ -7,9 +7,10 @@ describe('role-based access (demo)', () => {
   it('every role has a reachable home module', () => {
     for (const r of ROLES) expect(moduleAccess(r.id, ROLE_ACCESS[r.id].home)).not.toBeNull();
   });
-  it('roles genuinely differ in menus', () => {
-    const menus = new Set(ROLES.map((r) => NAV_ITEMS.filter((n) => moduleAccess(r.id, n.key)).map((n) => n.key).join(',')));
+  it('roles genuinely differ in menus or rights', () => {
+    const menus = new Set(ROLES.map((r) => NAV_ITEMS.map((n) => `${n.key}:${moduleAccess(r.id, n.key) ?? '-'}`).join(',') + '|' + ROLE_ACCESS[r.id].actions.slice().sort().join(',')));
     expect(menus.size).toBe(ROLES.length);
+    expect(ROLES.length).toBe(11);
   });
   it('enforces key separations of duty', () => {
     expect(moduleAccess('billing', 'embryology')).toBeNull();
