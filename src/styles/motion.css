@@ -1,0 +1,348 @@
+/* ==========================================================================
+   Motion: sliding selection indicators ("glide") and sidebar hints.
+   utils/glide.ts writes --gx/--gy/--gw/--gh on each container and sets
+   [data-glide-on] when something is selected; everything visual lives here.
+   [data-glide="on"] (set one paint after first placement) turns on travel, so an
+   indicator lands in place on load and slides from then on. Transitions retarget
+   from the current position, so a quick second click redirects mid-flight.
+   ========================================================================== */
+
+.segmented,
+.psrc__mode,
+.tabs:not(.ws-tabs),
+.emr__tabs,
+.sidebar__nav,
+.palette__list {
+  position: relative;
+}
+.segmented,
+.psrc__mode,
+.tabs,
+.emr__tabs,
+.tabbar,
+.sidebar__nav,
+.palette__list {
+  isolation: isolate;
+}
+
+/* ---------- shared indicator ---------- */
+[data-glide]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--gw, 0);
+  height: var(--gh, 0);
+  transform: translate(var(--gx, 0), var(--gy, 0));
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+[data-glide-on]::before {
+  opacity: 1;
+}
+[data-glide='on']::before {
+  transition:
+    transform var(--spring-dur) var(--spring),
+    width var(--spring-dur) var(--spring),
+    height var(--spring-dur) var(--spring),
+    background-color 240ms var(--ease-out),
+    opacity 160ms var(--ease-out);
+}
+
+/* ---------- segmented controls: a raised pill slides under the choice ---------- */
+.segmented[data-glide]::before {
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  box-shadow: 0 1px 2px rgba(22, 24, 29, 0.1), 0 0 0 0.5px rgba(22, 24, 29, 0.06);
+}
+.psrc__mode[data-glide]::before {
+  border-radius: 9px;
+  background: var(--c-surface);
+  box-shadow: var(--neo-out-sm, 0 1px 3px rgba(0, 0, 0, 0.14));
+}
+.segmented[data-glide-on] > :is([aria-pressed='true'], [aria-selected='true'], [aria-checked='true']),
+.psrc__mode[data-glide-on] > :is([aria-pressed='true'], [aria-selected='true'], [aria-checked='true']) {
+  background: transparent;
+  box-shadow: none;
+}
+.segmented button,
+.segmented .seg-link,
+.psrc__mode button {
+  transition: color 200ms var(--ease-out);
+}
+.segmented button:active:not(:disabled),
+.psrc__mode button:active:not(:disabled) {
+  transform: scale(0.96);
+  transition: transform 80ms var(--ease-out);
+}
+
+/* ---------- tab strips: the underline slides ---------- */
+.tabs[data-glide]::before {
+  top: auto;
+  bottom: 0;
+  height: 2px;
+  width: calc(var(--gw, 0) - 16px);
+  transform: translateX(calc(var(--gx, 0) + 8px));
+  border-radius: 2px;
+  background: var(--c-accent);
+}
+.tabs[data-glide-on] > [aria-selected='true']::after {
+  display: none;
+}
+.tabs button {
+  transition: color 200ms var(--ease-out);
+}
+.emr__tabs[data-glide]::before {
+  top: auto;
+  bottom: 0;
+  height: 3px;
+  transform: translateX(var(--gx, 0));
+  background: #3fa7a3;
+}
+.emr__tabs[data-glide-on] > [aria-current='true'] {
+  border-bottom-color: transparent;
+}
+
+/* ---------- search palette: the highlight follows the arrow keys ---------- */
+.palette__list[data-glide]::before {
+  border-radius: var(--r-sm);
+  background: var(--c-accent-50);
+}
+.palette__list[data-glide-on] .palette__item[aria-selected='true'] {
+  background: transparent;
+}
+.palette__list[data-glide='on']::before {
+  transition:
+    transform 200ms var(--spring),
+    width 200ms var(--spring),
+    height 200ms var(--spring),
+    opacity 120ms var(--ease-out);
+}
+
+/* ---------- mobile tab bar: the tinted pill travels between icons ---------- */
+.tabbar[data-glide]::before {
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--gt, var(--c-accent)) 14%, #fff);
+}
+.tabbar[data-glide-on] .active .tabbar__ico {
+  background: transparent;
+}
+
+/* ---------- sidebar: the selected item becomes a tab that runs into the page ---------- */
+.sidebar__nav[data-glide]::before {
+  width: auto;
+  right: 0;
+  transform: translateY(var(--gy, 0));
+  left: var(--gx, 10px);
+  border-radius: 10px 0 0 10px;
+  background:
+    linear-gradient(180deg, var(--sp-1), var(--sp-4), var(--sp-8)) 7px 50% / 3px 42% no-repeat,
+    var(--c-bg);
+}
+/* Concave corners above and below the tab, so it flows into the content area. */
+.sidebar__nav[data-glide]::after {
+  --rc: 10px;
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--rc);
+  height: calc(var(--gh, 0) + 2 * var(--rc));
+  transform: translateY(calc(var(--gy, 0) - var(--rc)));
+  background:
+    radial-gradient(circle at 0 0, transparent calc(var(--rc) - 0.5px), var(--c-bg) var(--rc)) top / var(--rc) var(--rc) no-repeat,
+    radial-gradient(circle at 0 100%, transparent calc(var(--rc) - 0.5px), var(--c-bg) var(--rc)) bottom / var(--rc) var(--rc) no-repeat;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.sidebar__nav[data-glide-on]::after {
+  opacity: 1;
+}
+.sidebar__nav[data-glide='on']::after {
+  transition:
+    transform var(--spring-dur) var(--spring),
+    height var(--spring-dur) var(--spring),
+    opacity 160ms var(--ease-out);
+}
+.sidebar__nav[data-glide='on']::before {
+  transition:
+    transform var(--spring-dur) var(--spring),
+    height var(--spring-dur) var(--spring),
+    left var(--spring-dur) var(--spring),
+    opacity 160ms var(--ease-out);
+}
+.sidebar__nav[data-glide-on] .nav-link.active {
+  background: transparent;
+}
+.sidebar__nav[data-glide-on] .nav-link.active::before {
+  display: none;
+}
+
+/* Hover pill: follows the pointer between items, sits under the selected tab. */
+.nav-hover {
+  position: absolute;
+  top: 0;
+  left: 10px;
+  right: 10px;
+  height: var(--hh, 0);
+  transform: translateY(var(--hy, 0));
+  border-radius: 8px;
+  background: var(--c-surface-sunken);
+  opacity: 0;
+  pointer-events: none;
+  z-index: -2;
+  transition:
+    transform 280ms var(--spring),
+    height 280ms var(--spring),
+    opacity 180ms var(--ease-out);
+}
+.sidebar__nav[data-hover] > .nav-hover {
+  opacity: 1;
+}
+.sidebar__nav[data-hover-snap] > .nav-hover {
+  transition: opacity 120ms var(--ease-out);
+}
+.sidebar__nav .nav-link:hover {
+  background: transparent;
+}
+@media (hover: none) {
+  .nav-hover { display: none; }
+}
+
+/* Desktop: the tab must reach the sidebar's edge and cover its divider. */
+@media (min-width: 1024px) {
+  .sidebar {
+    border-right: 0;
+    box-shadow: inset -1px 0 0 var(--c-border);
+  }
+  .sidebar__nav {
+    scrollbar-width: none;
+  }
+  .sidebar__nav::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* Mobile sheet: nothing to merge into, so the indicator is a plain pill. */
+@media (max-width: 1023px) {
+  .sidebar__nav[data-glide]::before {
+    right: 10px;
+    border-radius: 8px;
+    background: color-mix(in oklab, var(--c-accent) 9%, var(--c-surface));
+  }
+  .sidebar__nav[data-glide]::after {
+    display: none;
+  }
+}
+
+/* ---------- name tips beside the collapsed sidebar ---------- */
+.nav-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: var(--z-tooltip);
+  translate: var(--tx, 0) var(--ty, 0);
+  transform: translateY(-50%) translateX(-6px) scale(0.94);
+  transform-origin: left center;
+  padding: 6px 11px;
+  border-radius: 8px;
+  background: #23262d;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(22, 24, 29, 0.22);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    translate 260ms var(--spring),
+    transform 220ms var(--spring),
+    opacity 140ms var(--ease-out);
+}
+.nav-tip[data-show] {
+  opacity: 1;
+  transform: translateY(-50%);
+}
+.nav-tip[data-snap] {
+  transition:
+    transform 220ms var(--spring),
+    opacity 140ms var(--ease-out);
+}
+
+/* ---------- reduced motion: no travel, a short fade only ---------- */
+@media (prefers-reduced-motion: reduce) {
+  [data-glide='on']::before,
+  .sidebar__nav[data-glide='on']::before,
+  .sidebar__nav[data-glide='on']::after,
+  .nav-hover,
+  .nav-tip {
+    transition: opacity 120ms linear;
+  }
+  .nav-tip { transform: translateY(-50%); }
+  .segmented button:active:not(:disabled),
+  .psrc__mode button:active:not(:disabled) { transform: none; }
+}
+
+@media print {
+  [data-glide]::before,
+  [data-glide]::after,
+  .nav-hover,
+  .nav-tip { display: none !important; }
+}
+
+/* ---------- sidebar expand: labels fade in after the width settles, no jump ---------- */
+@media (min-width: 1024px) {
+  .nav-link__label,
+  .nav-group__label,
+  .sidebar__head .brand-logo,
+  .sidebar__user > span:last-child {
+    transition: opacity 180ms var(--ease-out) 90ms;
+  }
+  @starting-style {
+    .nav-link__label,
+    .nav-group__label,
+    .sidebar__head .brand-logo,
+    .sidebar__user > span:last-child {
+      opacity: 0;
+    }
+  }
+}
+
+/* ---------- content changes: modules, tab panels, accordions ---------- */
+@keyframes content-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
+/* Opacity only for whole pages: a transform would re-anchor fixed/sticky children. */
+@keyframes route-in {
+  from { opacity: 0; }
+}
+.route-in { animation: route-in 180ms var(--ease-out) both; min-width: 0; }
+[role='tabpanel'],
+.ws-tabs ~ *,
+.cockpit__tabs ~ *,
+.fold[open] > .fold__body,
+details.card.fold[open] > :not(summary) {
+  animation: content-in 200ms var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-in,
+  [role='tabpanel'],
+  .ws-tabs ~ *,
+  .cockpit__tabs ~ *,
+  .fold[open] > .fold__body,
+  details.card.fold[open] > :not(summary) { animation: none; }
+}
+
+/* ---------- status changes and step-by-step forms ---------- */
+.tag,
+.badge {
+  transition: background-color 220ms var(--ease-out), color 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
+}
+.wizard__main > .card__body > * {
+  animation: content-in 200ms var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wizard__main > .card__body > * { animation: none; }
+}

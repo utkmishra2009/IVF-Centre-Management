@@ -69,7 +69,7 @@ export function ModulePage({
           ))}
         </div>
       )}
-      {tab && <div role="tabpanel">{tab.content}</div>}
+      {tab && <div role="tabpanel" key={tab.key}>{tab.content}</div>}
       {children}
     </>
   );

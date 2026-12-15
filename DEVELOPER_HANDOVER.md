@@ -37,7 +37,7 @@ Status as of **15-Dec-2026**. This document describes what the React frontend do
 | `src/config/permissions.ts` | Central RBAC matrix used by menus, routes, buttons and services |
 | `src/data/*` | Demo repositories: Dexie schema, deterministic seed, masters |
 | `src/modules/print/*` | A4 print templates |
-| `src/services/testing/*` | Scenario engine and the 340 executable scenarios |
+| `src/services/testing/*` | Scenario engine and the 345 executable scenarios |
 
 ## 2. HMIS responsibilities (system of record)
 
@@ -185,7 +185,9 @@ IDs are stable, human-readable and prefixed: `CPL-yy-nnnn`, `CYC-yy-nnnn`, `PRC-
 ## 11. Appointment logic
 
 - **Configuration:** working hours, slot size, buffers, breaks, holidays, blocks and capacity per doctor (`services/config.ts`).
-- **Statuses:** Scheduled → Confirmed → Arrived/Waiting → In Consultation → Completed. Side states are No Show, Cancelled and Rescheduled (with a limit).
+- **Statuses:** Scheduled (shown as Booked) → Confirmed → Arrived (shown as Checked in, at the desk) / Waiting → In Consultation → Completed. In Consultation can go back to Waiting (sent out mid-visit; arrival time kept). Side states are No Show, Cancelled and Rescheduled (with a limit).
+- **Waiting list:** part of Appointments (`modules/appointments/WaitingList.tsx`), one doctor at a time, in arrival order (`checkedInAt`). Shows with-the-doctor, waiting and due-next; waiting time is computed from arrival. No separate queue module or route. Backend: `GET /appointments?date=today&doctor=…&status=Arrived,Waiting,In Consultation` sorted by `checkedInAt`.
+- **Walk-ins** have a one-screen flow (`WalkInPage.tsx`) and are created directly as Waiting with `checkedInAt = now`.
 - **Validation (`checkSlot`):** clinic hours, slot grid, past time, breaks, blocks, overlap and capacity, duplicate same-day couple visits.
 - **Walk-ins** bypass the slot grid. If a walk-in arrives during a doctor's break, they are queued for when the break ends.
 - **Notifications** are simulated through the messaging adapter. A messaging failure never blocks a booking.
@@ -240,21 +242,22 @@ Every document carries the centre, document reference, print date/time, the pers
 
 ## 15. Scenario test inventory and actual results
 
-The suite has **340 executable scenarios**:
+The suite has **345 executable scenarios**:
 
 | Suite | Count |
 |---|---|
 | Core clinical | 149 |
-| Front office & billing | 115 |
+| Front office & billing | 120 |
 | Clinical & lab release | 56 |
 | HMIS/EMR integration, print and access | 20 |
 
-By type: Positive 108, Negative 120, Boundary 32, Exception 20, Integration 27, Role-based 33.
+By type: Positive 111, Negative 121, Boundary 32, Exception 20, Integration 27, Role-based 34.
 
 **How a scenario runs.** Each one runs real service code in a sandbox (snapshot → act as the role → compare actual with expected → restore). In the Test Lab, each case shows objective, preconditions, role, data, steps, expected, actual, pass/fail, explanation and a reset.
 
 **Latest results (15-Dec-2026):**
-- `npx vitest run`: 49/49 tests pass, including all 340 scenarios, with demo data verified unchanged afterwards.
+- `npx vitest run`: 49/49 tests pass, including all 345 scenarios, with demo data verified unchanged afterwards.
+- `WTL-001…005` (UI/UX refinement): walk-in lands only in the chosen doctor's list; starting a consultation removes the patient from the list; back-to-waiting keeps arrival time; completed/cancelled never listed; billing cannot call a patient in.
 - Browser walkthroughs (Playwright, production build): the full guided-flow suite completes, including the product tour, the EMR hand-off and the three new role tours.
 
 New in this release:
@@ -305,6 +308,8 @@ Each has a simulation switch (normal / timeout / failure) under **Demo Centre �
 - **Not built yet:** a consent template *text* editor (versions and preview exist), a cross-module report builder, and an EMR MAR sync for stimulation doses.
 - **PDF download** works only where the browser allows downloads; printing always works.
 - **Not in scope:** sperm donor bank, egg donation, surrogacy and the andrology rebuild.
+- **Waiting-list priority** is arrival order only. If the centre needs priority rules (e.g. procedures before consultations), they must be defined by the centre and added as configuration; none were invented.
+- **Motion** uses CSS `linear()` springs (Chrome 113+, Safari 17.2+, Firefox 112+; older browsers get a cubic-bezier) and `@starting-style` for label fades (older browsers simply show labels without the fade).
 
 ## 19. Remaining development tasks
 

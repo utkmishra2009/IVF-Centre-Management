@@ -1,7 +1,7 @@
 import { PrintLink } from '../../components/ui/PrintLink';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarCheck2, CalendarClock, CircleSlash, IndianRupee, Play, Ban, UserCheck, CheckCheck, BadgePercent, MessageSquare } from 'lucide-react';
+import { CalendarCheck2, CalendarClock, CircleSlash, IndianRupee, Play, Ban, UserCheck, CheckCheck, BadgePercent, MessageSquare, Undo2, Hourglass } from 'lucide-react';
 import { Drawer } from '../../components/ui/Overlay';
 import { KV } from '../../components/ui/Misc';
 import { IdChip } from '../../components/ui/IdChip';
@@ -11,7 +11,7 @@ import { useToast } from '../../store/toast';
 import { db } from '../../data/db';
 import { useLive } from '../../hooks/useLive';
 import { EmrLaunch } from '../../components/ui/EmrLaunch';
-import { confirmAppointment, startConsultation, completeAppointment, queue, typeName } from '../../services/scheduling';
+import { confirmAppointment, startConsultation, completeAppointment, returnToWaiting, markWaiting, queue, typeName } from '../../services/scheduling';
 import { fmtDate, fmtDateTime, fmtINR, fmtTime, todayIST } from '../../utils/format';
 import { ApptStatus, apptLabel, CancelDialog, CheckInDialog, CollectFeeDialog, errText, FeeTag, NoShowDialog, RescheduleDialog, WaiveFeeDialog } from './shared';
 import type { Appointment } from '../../types/entities';
@@ -56,6 +56,8 @@ export function AppointmentDrawer({ id, onClose, onOpen }: { id: string; onClose
           <Act show={a.status === 'Waiting' || a.status === 'Arrived'} primary why={role(canClin)} onClick={() => run(() => startConsultation(a.id), 'Consultation started')}><Play aria-hidden /> Start consultation</Act>
           {a.status === 'In Consultation' && can('clinical.write') && <EmrLaunch screen="consultation" patientId={a.patientId} cycleId={a.cycleId ?? undefined} encounterId={a.id} className="btn btn--primary" tour="btn-consult-emr">Write note in EMR</EmrLaunch>}
           <Act show={['Waiting', 'Arrived', 'In Consultation'].includes(a.status)} why={role(canClin)} onClick={() => run(() => completeAppointment(a.id), 'Completed')}><CheckCheck aria-hidden /> Complete</Act>
+          <Act show={a.status === 'Arrived'} why={role(canClin)} onClick={() => run(() => markWaiting(a.id), 'Waiting for the doctor')}><Hourglass aria-hidden /> Mark waiting</Act>
+          <Act show={a.status === 'In Consultation'} why={role(canClin)} onClick={() => run(() => returnToWaiting(a.id), 'Back in the waiting list')}><Undo2 aria-hidden /> Back to waiting</Act>
           <Act show={open || a.status === 'No Show'} why={!canManage ? 'Your role cannot reschedule' : (a.rescheduleCount ?? 0) >= 2 ? 'Reschedule limit reached' : null} onClick={() => setDlg('reschedule')}><CalendarClock aria-hidden /> Reschedule</Act>
           <Act show={feeOpen} why={role(can('billing.payment'))} onClick={() => setDlg('fee')}><IndianRupee aria-hidden /> Collect {fmtINR(a.fee ?? 0)}</Act>
           <Act show={feeOpen} why={can('billing.approve') ? null : 'Needs manager approval rights'} onClick={() => setDlg('waive')}><BadgePercent aria-hidden /> Waive</Act>

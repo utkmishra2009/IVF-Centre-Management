@@ -128,15 +128,16 @@ Press **Ctrl/⌘ + K** (or `/`) to search by name, phone, Couple ID, Patient ID,
 | Developer handover (architecture, HMIS/EMR ownership, APIs) | `DEVELOPER_HANDOVER.md` | — |
 | Simulated Sofscript EMR (consultation, prescription, investigation order, clinical record) | Couple 360° → Clinical, cycle → Prescribe in EMR | `src/modules/emr/EmrPage.tsx`, `src/services/integrations/emr.ts` |
 | A4 print preview (15 documents) | Print buttons across the app (`/print/:kind/:id`) | `src/modules/print/*` |
-| Test Lab (340 executable scenarios) | Demo Centre → Test Lab (suites: Core clinical / Clinical & lab release / Front office & billing) | `src/services/testing/engine.ts`, `library.ts`, `commerce.ts`, `labTests.ts` |
+| Test Lab (345 executable scenarios) | Demo Centre → Test Lab (suites: Core clinical / Clinical & lab release / Front office & billing) | `src/services/testing/engine.ts`, `library.ts`, `commerce.ts`, `labTests.ts` |
 | Cycle cockpit (next step, follicle chart, dose timeline, trigger, transfer, IUI, outcome, freeze-all) | Treatment cycles → open a cycle (`/cycles?cycle=ID`) | `src/modules/treatment-cycles/CycleCockpit.tsx`, `CycleActions.tsx`, `CycleCharts.tsx` |
 | OPU egg grading (embryologists) | Cycle → “Grade eggs” (`/embryology/opu/:cycleId`) | `src/modules/embryology/OpuGradingPage.tsx` |
 | Embryology workbench (Day 0–6) | Cycle → Lab → “Open embryo workbench” (`/embryology/workbench/:cycleId`) | `src/modules/embryology/WorkbenchPage.tsx` |
 | Tank map, LN2 log, alarms & maintenance, renewals | Cryostorage | `src/modules/cryostorage/TankViews.tsx` |
 | Lab services & masters | Administration → Configuration → Lab masters | `src/services/lab.ts`, `src/services/config.ts` (`lab`) |
 | Clinical & lab guided demos | Demo Centre → F · Clinical & lab | `src/modules/academy/engine/flows.ts` |
-| Appointments (day / week / month / list, queue, check-in) | Appointments | `src/modules/appointments/`, `src/services/scheduling.ts` |
-| 6-step booking & walk-ins | Appointments → Book appointment / Walk-in (`/appointments/book`) | `src/modules/appointments/BookAppointmentPage.tsx` |
+| Appointments workspace (day / week / month / list, check-in, doctor-wise waiting list) | Appointments | `src/modules/appointments/`, `WaitingList.tsx`, `src/services/scheduling.ts` |
+| 6-step booking · one-screen walk-in | Appointments → Book appointment / Walk-in (`/appointments/book`, `?walkin=1`) | `BookAppointmentPage.tsx`, `WalkInPage.tsx` |
+| Motion (sliding indicators, sidebar tab, name tips, content fades) | Everywhere; respects reduced motion | `src/utils/glide.ts`, `src/styles/motion.css` |
 | Billing dashboard, invoices, payments, advances, refunds, service catalogue | Billing | `src/modules/billing/`, `src/services/billing/service.ts`, `calc.ts` |
 | Packages (assign, compare, utilisation, milestones, extend / hold / close / cancel) | Billing → IVF packages | `src/modules/billing/Packages.tsx`, `src/services/billing/packages.ts` |
 | Treatment cost estimates (wizard, A4, real PDF, revise, convert) | Billing → Estimates (`/billing/estimates/new`, `/billing/estimates/:id`) | `src/modules/billing/Estimate*.tsx`, `src/services/billing/estimates.ts`, `pdf.ts` |

@@ -204,6 +204,16 @@ export async function startConsultation(id: string): Promise<void> {
   need('appointment.arrive', 'clinical.write');
   await move(id, 'In Consultation', { consultStartAt: nowISO() }, 'Called in for consultation');
 }
+/** A checked-in patient (desk formalities done) now waits for the doctor. */
+export async function markWaiting(id: string): Promise<void> {
+  need('appointment.arrive', 'clinical.write');
+  await move(id, 'Waiting', {}, 'Waiting for the doctor');
+}
+/** Sent out mid-consultation (e.g. for a scan) — back in the doctor's list at their original arrival place. */
+export async function returnToWaiting(id: string): Promise<void> {
+  need('appointment.arrive', 'clinical.write');
+  await move(id, 'Waiting', { consultStartAt: undefined }, 'Back to the waiting list');
+}
 /** Completion never depends on payment (and payment never completes a visit). */
 export async function completeAppointment(id: string): Promise<void> {
   need('appointment.arrive', 'clinical.write');

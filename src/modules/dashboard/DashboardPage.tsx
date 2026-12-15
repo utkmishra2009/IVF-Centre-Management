@@ -247,7 +247,7 @@ export function DashboardPage() {
   const quickArrive = (apptId: string, who: string) => {
     haptic('success');
     mark(apptId, 'Arrived');
-    toast.undoable(`${who.split(' & ')[0]} checked in`, 'Marked as arrived', () => setAppointmentStatus(apptId, 'Arrived'), () => mark(apptId));
+    toast.undoable(`${who.split(' & ')[0]} checked in`, 'At the desk — mark them waiting when ready', () => setAppointmentStatus(apptId, 'Arrived'), () => mark(apptId));
   };
   const nowHHMM = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date());
 
@@ -329,7 +329,7 @@ export function DashboardPage() {
                         <span className={`today__dot ${t.proc ? 'is-proc' : ''}`} aria-hidden />
                         <CoupleAvatar female={p.f} male={p.m} id={t.coupleId} size={30} />
                         <span className="today__main"><strong>{t.title}</strong><span>{t.who}</span></span>
-                        {!canArrive && <StatusBadge status={t.status} size="sm" />}
+                        {!canArrive && <StatusBadge status={t.status === 'Arrived' ? 'Checked in' : t.status === 'Scheduled' ? 'Booked' : t.status} size="sm" />}
                       </Link>
                       {canArrive && (
                         <button type="button" className="today__quick" onClick={() => quickArrive(t.id, t.who)} aria-label={`Check in ${t.who}`}>

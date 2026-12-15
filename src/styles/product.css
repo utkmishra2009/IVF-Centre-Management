@@ -416,3 +416,4 @@
 .quick-couples .chip { flex: none; }
 .row-actions { flex-wrap: wrap; }
 .demo-tile, .demo-grid > * { min-width: 0; }
+.dt > * { min-width: 0; }

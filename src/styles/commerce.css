@@ -28,22 +28,52 @@
 .appt-hero { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 /* ---------- queue & doctor load ---------- */
-.queue { display: grid; gap: 14px; }
-.queue__doc + .queue__doc { border-top: 1px solid var(--c-border); padding-top: 12px; }
-.queue__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-13); }
-.queue__head .btn { margin-left: auto; height: 26px; }
-.queue__head .btn svg { width: 13px; height: 13px; }
-.queue__head .subtle { font-size: 12px; }
-.queue__list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
-.queue__list button { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--r-md); background: var(--c-surface-2); text-align: left; font-size: var(--fs-13); transition: background 120ms, transform 100ms; }
-.queue__list button:hover { background: var(--c-accent-50); }
-.queue__list button:active { transform: scale(.985); }
-.queue__list button > span:nth-child(2) { display: grid; min-width: 0; }
-.queue__list .subtle { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.queue__n { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--c-accent); color: #fff; font-weight: 700; font-size: 12px; }
-.queue__wait { font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600; color: var(--c-text-2); }
-.queue__wait.is-long { color: var(--c-danger-700); }
-.queue__empty { font-size: 12px; margin: 6px 0 0; }
+/* ---------- appointments workspace: schedule + doctor-wise waiting list ---------- */
+.appt-work { display: grid; grid-template-columns: minmax(0, 1fr) clamp(380px, 31%, 520px); gap: 16px; align-items: start; }
+.appt-work__side { position: sticky; top: calc(var(--topbar-h) + 12px); display: grid; gap: 16px; }
+@media (max-width: 1199px) { .appt-work { grid-template-columns: minmax(0, 1fr); } .appt-work__side { position: static; order: -1; } }
+.nowrap { white-space: nowrap; }
+.cell-stack { display: grid; gap: 4px; justify-items: start; }
+.wl .card__head .subtle { font-size: 12px; }
+.wl__body { display: grid; gap: 14px; }
+.wl-docs { display: flex; flex-wrap: wrap; width: 100%; }
+.wl-docs button { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 30px; padding: 0 8px; }
+.wl-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--c-border); color: var(--c-text-2); }
+.wl-count.is-on { background: var(--c-accent); color: #fff; }
+.wl-doc { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wl-doc > div { display: grid; min-width: 0; font-size: var(--fs-13); }
+.wl-doc .subtle { font-size: 12px; }
+.wl-doc .btn { height: 28px; flex: none; }
+.wl-doc .btn svg { width: 13px; height: 13px; }
+.wl-group { display: grid; gap: 6px; }
+.wl-group__h { font-size: 12px; font-weight: 600; color: var(--c-text-2); display: flex; gap: 6px; }
+.wl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.wl-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: var(--r-md); background: var(--c-surface-2, #faf9f7); box-shadow: inset 0 0 0 1px var(--c-border); transition: background 160ms var(--ease-out); }
+.wl-row:hover { background: var(--c-accent-50); }
+.wl-row.is-consult { background: color-mix(in oklab, #7a5cc7 8%, var(--c-surface)); box-shadow: inset 0 0 0 1px color-mix(in oklab, #7a5cc7 25%, transparent); }
+.wl-row.is-due { background: transparent; box-shadow: none; grid-template-columns: 44px minmax(0, 1fr) auto; padding: 4px 8px; }
+.wl-token { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--c-accent); color: #fff; font-weight: 700; font-size: 12px; }
+.wl-token--consult { background: #7a5cc7; font-size: 10px; }
+.wl-token--due { width: auto; height: auto; background: none; color: var(--c-text-2); font-weight: 500; font-size: 12px; border-radius: 0; }
+.wl-main { display: grid; gap: 2px; min-width: 0; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.wl-who { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; font-size: var(--fs-13); }
+.wl-who .badge { height: 18px; font-size: 10.5px; }
+.wl-who .mono { font-size: 11px; }
+.wl-meta { font-size: 11.5px; color: var(--c-text-2); line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-meta .mono { font-size: 11px; }
+.wl-meta--wrap { white-space: normal; }
+.wl-arr { font-style: normal; margin-left: 6px; padding: 0 6px; border-radius: 99px; font-size: 10.5px; font-weight: 600; background: var(--c-surface-sunken); color: var(--c-text-2); white-space: nowrap; }
+.wl-arr--late { background: var(--c-warning-50, #fcf1dc); color: var(--c-warning-700, #8a5a0b); }
+.wl-arr--early { background: var(--c-info-50); color: #2853a8; }
+.wl-wait { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600; color: var(--c-text-2); white-space: nowrap; }
+.wl-wait.is-long { color: var(--c-danger-700); }
+.wl-act { display: flex; gap: 4px; }
+.wl-act .btn { height: 28px; white-space: nowrap; }
+.wl-act .btn svg { width: 13px; height: 13px; }
+.wl-empty, .wl-off { font-size: 12px; margin: 0; }
+@media (max-width: 480px) {
+  .wl-act { grid-column: 2 / -1; }
+}
 .doc-load { display: grid; gap: 10px; }
 .doc-load__row { display: grid; grid-template-columns: minmax(0, 1fr) 90px 44px; gap: 10px; align-items: center; font-size: var(--fs-13); }
 .doc-load__row > span:first-child { display: grid; min-width: 0; }
@@ -185,6 +215,7 @@
 
 /* ---------- billing dashboard ---------- */
 .bill-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+@media (min-width: 1680px) { .bill-kpis { grid-template-columns: repeat(8, minmax(0, 1fr)); } .bill-kpi { padding: 12px 14px; } }
 .bill-kpi { display: grid; gap: 4px; justify-items: start; padding: 14px 16px; border: 0; border-radius: var(--r-lg); background: var(--c-surface); box-shadow: inset 0 0 0 1px var(--c-border); text-align: left; font-size: 12px; color: var(--c-text-2); transition: box-shadow 140ms, transform 100ms; min-width: 0; }
 .bill-kpi:hover { box-shadow: inset 0 0 0 1px var(--c-accent-100), 0 6px 16px -10px rgba(121, 63, 85, .4); }
 .bill-kpi:active { transform: scale(.985); }
@@ -345,3 +376,28 @@
   .bill-kpi__v { font-size: 18px; }
 }
 @media (min-width: 641px) and (max-width: 1000px) { .est-layout .a4 { zoom: 0.85; } }
+
+/* ---------- walk-in registration: one screen, confirm panel always in view ---------- */
+.wk-steps { list-style: none; padding: 0; margin: -8px 0 16px; }
+.wk-steps li { font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 999px; background: var(--c-surface-sunken); color: var(--c-text-3); transition: background 200ms var(--ease-out), color 200ms var(--ease-out); }
+.wk-steps .is-now { background: var(--c-accent-50); color: var(--c-accent-700); }
+.wk-steps .is-done { background: #e6f5ec; color: #0f6e44; }
+.walkin { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 28%, 420px); gap: 16px; align-items: start; }
+.walkin__main { display: grid; gap: 16px; min-width: 0; }
+.walkin__side { position: sticky; top: calc(var(--topbar-h) + 12px); }
+.walkin__side .btn--lg { width: 100%; justify-content: center; }
+.walkin__why { font-size: 12px; margin: -6px 0 0; text-align: center; }
+.walkin__row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.walkin__row .segmented { flex-wrap: wrap; }
+.walkin__row .segmented button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; font-size: var(--fs-13); }
+.walkin__types { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.walkin__types .optcard { min-height: 62px; padding: 10px 12px; }
+.walkin__docs { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.walkin__docs .optcard { min-height: 60px; padding: 10px 12px; }
+.card.is-muted .card__head h2 { color: var(--c-text-3); }
+@media (max-width: 1023px) {
+  .walkin { grid-template-columns: minmax(0, 1fr); }
+  .walkin__side { position: static; }
+}
+/* IDs in tables never break mid-identifier. */
+.table td .mono { white-space: nowrap; }

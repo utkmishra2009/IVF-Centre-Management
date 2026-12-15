@@ -654,12 +654,17 @@ button.kpi:active {
 .page-head__desc {
   color: var(--c-text-2);
   font-size: var(--fs-14);
-  max-width: 68ch;
+  max-width: 76ch;
 }
 .page-head__actions {
   display: flex;
   gap: var(--s-2);
   flex-wrap: wrap;
+}
+/* Wide screens: actions sit beside the title instead of under it. */
+@media (min-width: 1200px) {
+  .page-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .page-head__actions { justify-content: flex-end; }
 }
 .crumbs {
   display: flex;

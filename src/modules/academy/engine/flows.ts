@@ -111,10 +111,10 @@ const TUTORIALS: GuideFlow[] = [
     asRole: 'receptionist',
     resetCouple: 20,
     steps: [
-      { title: 'Today’s appointments', body: 'The front desk works from today’s list. The waiting queue per doctor sits alongside.', route: '/appointments?view=today', target: 'table', action: 'read' },
+      { title: 'Today’s appointments', body: 'The front desk works from today’s list. Each doctor’s waiting list sits alongside.', route: '/appointments?view=today', target: 'table', action: 'read' },
       { title: 'Check the patient in', body: 'Click “Check in” on a booked appointment.', target: 'btn-arrive', action: 'click', hint: 'Look for the “Check in” button on a Booked row.' },
       { title: 'Verify identity', body: 'Confirm UHID / photo ID, then “Check in”. The arrival time is recorded and the patient joins the doctor’s queue.', target: 'checkin-dialog', action: 'event', event: 'appointment.updated', hint: 'Tick “Identity verified”, then “Check in”.' },
-      { title: 'Status updated everywhere', body: 'The doctor’s worklist, the waiting queue and the dashboard now show the patient as waiting.', target: 'queue', action: 'read' },
+      { title: 'Status updated everywhere', body: 'The schedule, the doctor’s waiting list and the dashboard now show the patient as waiting.', target: 'queue', action: 'read' },
     ],
   },
   {
@@ -426,9 +426,9 @@ const TUTORIALS: GuideFlow[] = [
     asRole: 'receptionist',
     resetCouple: 18,
     steps: [
-      { title: 'Today’s queue', body: 'Each doctor’s waiting list, with waiting time and any delay the doctor has reported.', route: '/appointments?view=day', target: 'queue', action: 'read' },
-      { title: 'Register the walk-in', body: 'Who attends, the visit type and the doctor — the time is “now”. A doctor who is off today cannot be chosen.', route: '/appointments/book?walkin=1&couple={couple:18}', target: 'booking-wizard', action: 'event', event: 'appointment.booked', hint: 'Continue through the steps, then “Register walk-in”.', cardAt: 'top' },
-      { title: 'In the queue', body: 'The walk-in is Waiting with a queue position. Completion never depends on payment.', target: 'booking-done', action: 'read' },
+      { title: 'Doctor-wise waiting list', body: 'Choose a doctor to see who is with them, who is waiting (in arrival order, with waiting time) and who is due next. There is no separate queue screen.', route: '/appointments?view=day', target: 'queue', action: 'read' },
+      { title: 'Register the walk-in', body: 'One screen: the patient is already found, so choose who attends, the visit type and the doctor (the treating consultant is preselected). Arrival is recorded as now. A doctor who is off today cannot be chosen.', route: '/appointments/book?walkin=1&couple={couple:18}', target: 'booking-wizard', action: 'event', event: 'appointment.booked', hint: 'Pick a visit type, check the doctor, then “Add to waiting list”.', cardAt: 'top' },
+      { title: 'In the waiting list', body: 'The walk-in has a reference, an arrival time and a queue number in the chosen doctor’s list. “Back to appointments” opens that doctor’s list. Completion never depends on payment.', target: 'booking-done', action: 'read' },
     ],
   },
   {
@@ -523,7 +523,7 @@ const ROLE_TOURS: GuideFlow[] = [
   { id: 'role-receptionist', kind: 'role', asRole: 'receptionist', title: 'A day at the Front Desk', summary: 'Registration, linking, scheduling and arrivals.', minutes: 3, steps: [
     { title: 'Register couples', body: 'New couples start here.', route: '/patients', target: 'btn-register-couple', action: 'read' },
     { title: 'Today’s list', body: 'Confirm, check in (with identity verification), mark no-shows, collect fees.', route: '/appointments?view=today', target: 'table', action: 'read' },
-    { title: 'Waiting queue', body: 'Doctor-wise queue with waiting time and reported delays.', target: 'queue', action: 'read' },
+    { title: 'Waiting list', body: 'Doctor-wise waiting list inside Appointments: arrival order, waiting time and the next action for each patient.', target: 'queue', action: 'read' },
     { title: 'Book in six steps', body: 'Booking and walk-ins open from the page header.', target: 'btn-book', action: 'read' },
     { title: 'Find anyone fast', body: 'Search by name, phone or ID.', target: 'global-search', action: 'read' },
   ] },

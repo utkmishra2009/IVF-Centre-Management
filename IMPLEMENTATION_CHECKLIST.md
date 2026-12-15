@@ -1,6 +1,6 @@
 # Implementation checklist
 
-Last updated: **15-Dec-2026** · … + Clinical & Lab release + **Product consolidation (HMIS/EMR boundary, 11-role RBAC, print, Demo Centre)** — see `DEVELOPER_HANDOVER.md`
+Last updated: **15-Dec-2026** · … + Product consolidation + **UI/UX refinement (motion, screen space, Appointments workspace with doctor-wise waiting list, one-screen walk-in)** — see `DEVELOPER_HANDOVER.md`
 
 Legend: ✅ done · 🟡 live register (real, linked data; full entry forms in the batch shown) · ⏳ scheduled · 🔌 simulated / mock
 
@@ -9,9 +9,9 @@ Legend: ✅ done · 🟡 live register (real, linked data; full entry forms in t
 | Item | Result |
 | --- | --- |
 | `npm run build` (tsc strict + Vite) | ✅ success |
-| `npm test` | ✅ 9 files · 49 tests passing — including the scenario suite, which executes all **340** Test Lab scenarios (149 core clinical + 115 appointment / billing / package / estimate + 56 clinical & lab + 20 EMR / print / access) and verifies the demo data is unchanged afterwards |
-| Browser walkthrough of every guided flow (Playwright, production build) | ✅ 72 / 72 flows complete — journey (23 stages), 25 tutorials with real transactions (incl. product tour, EMR hand-off IVF → EMR → IVF, egg grading, culture day, plan & freeze, trigger, IUI hand-over, LN2 refill, renew & bill, outcome), 11 role tours, 30 scenario demos, 5 library demos; no console errors |
-| Route sweep | ✅ 1,134 route-views (11 roles × 82 routes at 1366 px + 375 / 1024 / 1920 px, incl. the 4 simulated EMR screens and 13 print documents) — no console errors, no empty pages; horizontal overflow of wide print tables at 375 px fixed and re-checked |
+| `npm test` | ✅ 9 files · 49 tests passing — including the scenario suite, which executes all **345** Test Lab scenarios (149 core clinical + 120 appointment / waiting list / billing / package / estimate + 56 clinical & lab + 20 EMR / print / access) and verifies the demo data is unchanged afterwards |
+| Browser walkthrough of every guided flow (Playwright, production build) | ✅ 72 / 72 flows complete (re-run after the UI/UX refinement, incl. the one-screen walk-in) — journey (23 stages), 25 tutorials with real transactions (incl. product tour, EMR hand-off IVF → EMR → IVF, egg grading, culture day, plan & freeze, trigger, IUI hand-over, LN2 refill, renew & bill, outcome), 11 role tours, 30 scenario demos, 5 library demos; no console errors |
+| Route sweep | ✅ 1,134 route-views (11 roles × 82 routes at 1366 px + 375 / 1024 / 1920 px, incl. the 4 simulated EMR screens and 13 print documents) — no console errors, no empty pages; horizontal overflow of wide print tables at 375 px fixed and re-checked. Re-run after the UI/UX refinement: one overflow (estimate filters at 375 px) found and fixed |
 
 ## Batch status
 
@@ -25,6 +25,7 @@ Legend: ✅ done · 🟡 live register (real, linked data; full entry forms in t
 | — | **Appointments, Billing, Packages & Billing Estimation** (two briefs) | ✅ phases A–F — see below |
 | — | **Clinical & Lab** (oocyte grading, embryology workbench, IUI, cryo tanks, cycles & monitoring) | ✅ phases L1–L6 — see below |
 | — | **Product consolidation** (HMIS/EMR systems of record, RBAC, print, Demo Centre, handover) | ✅ phases P1–P7 — see below |
+| — | **UI/UX refinement** (motion, screen space, Appointments workspace, waiting list, walk-in) | ✅ R1–R6 — see below |
 | 2 | Patient & couple editing, clinical assessment forms | ⏳ (registration, full appointment management already live) |
 | 3 | Cycle creation & stage completion, medication orders, monitoring entry, procedure documentation | ✅ cycle cockpit: prescribe, scans, review, trigger, transfer, IUI, hold / resume / cancel / freeze-all / close, outcomes |
 | 4 | Oocyte grid, day-wise observation entry, grading forms | ✅ OPU grading wizard + embryology workbench |
@@ -32,6 +33,45 @@ Legend: ✅ done · 🟡 live register (real, linked data; full entry forms in t
 | 6 | Package master editing UI, report builder | ⏳ (invoices, payments, refunds, packages, estimates, real PDF already live) |
 | 8 | Final QA, code-splitting, Slate deployment | ⏳ |
 
+
+## UI/UX refinement — phase report (15-Dec-2026)
+
+Rule applied: nothing was added unless it removes a step, a screen or a doubt. No new module, navigation item, dashboard or dependency.
+
+### R1 — Motion (one ~90-line observer, CSS only; no animation library)
+- ✅ `utils/glide.ts` measures the selected item of every tab strip, segmented control, the sidebar, the mobile tab bar and the search palette and writes four CSS variables; `styles/motion.css` draws a sliding indicator. No component had to opt in, and without JS the static selected styles remain.
+- ✅ Sidebar: the selected item is a tab that slides between items and runs into the page (concave corners, divider covered); a hover pill follows the pointer; labels fade in after the width settles on expand.
+- ✅ Collapsed sidebar: a dark name tip beside the item under the pointer or keyboard focus, gliding between items; Escape hides it. Collapsed links get an `aria-label` (labels are hidden) and drop the duplicate native `title`.
+- ✅ Content changes: modules fade in (opacity only, so fixed and sticky children are unaffected); tab panels, accordions (`details.fold`) and booking-wizard steps ease in; status tags cross-fade colour.
+- ✅ Timing: critically damped spring (no overshoot) via CSS `linear()`, 360 ms to settle, ~120 ms to read as "arrived"; cubic-bezier fallback. Every transition retargets from where it is, so a fast second click redirects mid-flight. Nothing blocks input.
+- ✅ `prefers-reduced-motion`: no travel, short fades only. Print hides all indicators.
+- Already present and kept: dialog, drawer, popover, toast, skeleton and spinner animations; mobile bottom-sheet navigation.
+- Not added (no user value found): collapsible navigation groups, closing animations on drawers (closing stays instant so routine work isn't slowed).
+
+### R2 — Screen space
+- ✅ Content width cap raised from 1,360 px to 1,720 px, so wide monitors use the screen instead of a central column.
+- ✅ Page headers: on screens ≥ 1,200 px the actions sit beside the title instead of under it (saves ~50 px on every module).
+- ✅ Billing KPIs sit in one row of eight on wide screens. IDs in tables no longer break mid-identifier.
+
+### R3 — Appointments workspace
+- ✅ Day view = schedule table + doctor-wise waiting list side by side (stacked with the waiting list first below 1,200 px). The old "Waiting queue" and "Doctor schedule" cards are merged into the waiting list.
+- ✅ Schedule columns trimmed so rows stay on one or two lines: time · patient + UHID · visit (+ doctor when not filtered) · status with fee · one next action.
+- ✅ One next action per status, the same in the table, the waiting list and the drawer: Booked/Confirmed → **Check in**; Checked in at the desk → **Mark waiting**; Waiting → **Start in EMR** (clinicians; opens the EMR consultation with context and a way back) or **Call in** (front desk); In consultation → **Complete**. The drawer adds **Back to waiting** (sent out for a scan; keeps the original arrival time, so the patient keeps their place).
+- ✅ Status names made consistent on the dashboard (Booked / Checked in).
+
+### R4 — Doctor-wise waiting list (inside Appointments; no queue module)
+- ✅ Doctor tabs with live waiting counts (doctors off today listed separately); selection is kept in the URL (`?wl=`).
+- ✅ Per doctor: hours and booked/capacity, "running late" note, **With the doctor**, **Waiting** (queue number, name, Couple/Walk-in badges, UHID, visit type, booked time, arrival time, early/late flag, waiting time refreshed every 30 s, long waits in red) and **Due next** (next three booked, with Check in).
+- ✅ Completed, cancelled, rescheduled and in-consultation visits never appear as waiting. Order is arrival order; no clinical priority rules were invented (see limitations).
+- ✅ Demo data: today's checked-in patients arrive a realistic 20–90 minutes before the demo is opened, not at their booked time.
+
+### R5 — Walk-in registration (one screen)
+- ✅ Replaces the six-step wizard for walk-ins with one screen and four visible steps: **Identify patient** (HMIS search / existing HMIS registration) → **Visit & doctor** (who attends, optional department filter, visit type, doctor with waiting count; the treating consultant and the only active cycle are preselected) → **Confirm** (always-visible panel: UHIDs, department, arrival "now", expected queue number, fee or package cover) → **In waiting list** (reference, arrival time, queue number, fee; "Back to appointments" opens that doctor's list).
+- ✅ Cycle link and remarks are optional and collapsed. Nothing already in the HMIS is asked again.
+
+### R6 — Verification
+- ✅ `tsc -b`, `vitest` (49 tests incl. **345** scenarios; 5 new: WTL-001…005), production build.
+- ✅ Playwright: 72 / 72 guided flows clean (walk-in tutorial updated for the one-screen flow); route sweep 1,134 route-views, no console errors — one 375 px overflow (estimate filter bar) found and fixed; screenshots reviewed at 375 / 1,024 / 1,440 / 1,920 px.
 
 ## Product consolidation — phase report (15-Dec-2026)
 

@@ -18,7 +18,11 @@ import './styles/polish.css';
 import './styles/product.css';
 import './styles/commerce.css';
 import './styles/clinical.css';
+import './styles/motion.css';
 import { App } from './app/App';
+import { installGlide } from './utils/glide';
+
+installGlide();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -68,6 +68,8 @@ export function enrichBilling(out: Dataset, today: string) {
   /* ---- appointments: type, fee, coverage, lifecycle ---- */
   const workup = new Map(out.invoices.filter((i) => !i.packageId && !i.cycleId).map((i) => [i.coupleId, i]));
   const live = (a: PackageAssignment, date: string) => a.status === 'Active' && date <= a.validTill;
+  // Latest-booked waiting patient arrived most recently.
+  const waitRank = new Map(out.appointments.filter((a) => a.status === 'Arrived' && a.date === today).sort((x, y) => y.time.localeCompare(x.time)).map((a, i) => [a.id, i + 1]));
   for (const a of out.appointments) {
     const typeId = LEGACY_TO_TYPE[a.type];
     const t = DEFAULT_CONFIG.appointmentTypes.find((x) => x.id === typeId);
@@ -78,6 +80,12 @@ export function enrichBilling(out: Dataset, today: string) {
     a.history = [{ at: a.createdAt, byUserId: REC, from: null, to: 'Scheduled', note: 'Booked' }];
     if (a.status !== 'Scheduled') a.history.push({ at: istDateTime(a.date, a.time), byUserId: REC, from: 'Scheduled', to: a.status });
     if (a.status === 'Arrived' || a.status === 'In Consultation' || a.status === 'Completed') a.checkedInAt = istDateTime(a.date, a.time);
+    // Patients waiting today arrived a little while ago (not hours ago when the demo is opened late in the day).
+    if (a.status === 'Arrived' && a.date === today) {
+      const off = (14 + (waitRank.get(a.id) ?? 1) * 9) * 60000;
+      const booked = Date.parse(istDateTime(a.date, a.time)) - 12 * 60000;
+      a.checkedInAt = new Date(Math.min(Date.now() - off, Math.max(Date.now() - 60 * 60000 - off, booked))).toISOString();
+    }
     a.notification = 'Sent';
     if (!t?.serviceCode) { a.feeStatus = 'Not applicable'; continue; }
     const svc = SERVICE_BY_CODE[t.serviceCode];

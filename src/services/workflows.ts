@@ -237,7 +237,7 @@ export const APPOINTMENT_TRANSITIONS: Record<Appointment['status'], Appointment[
   Confirmed: ['Arrived', 'Waiting', 'Cancelled', 'No Show', 'Rescheduled'],
   Arrived: ['Waiting', 'In Consultation', 'Completed'],
   Waiting: ['In Consultation', 'Completed'],
-  'In Consultation': ['Completed'],
+  'In Consultation': ['Waiting', 'Completed'],
   'No Show': ['Rescheduled'],
   Completed: [],
   Rescheduled: [],

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -33,6 +34,7 @@ import { useLive } from '../hooks/useLive';
 import { buildTasks, alertsFrom } from '../services/tasks';
 import type { RoleId } from '../types/entities';
 import type { ModuleKey } from '../config/permissions';
+import { afterPaint, offsetIn } from '../utils/glide';
 
 function useOutside<T extends HTMLElement>(open: boolean, close: () => void) {
   const ref = useRef<T>(null);
@@ -67,14 +69,77 @@ function Popover({ trigger, children, label }: { trigger: (open: boolean, toggle
 }
 
 /* ---------------- Sidebar (desktop) / navigation sheet (mobile) ---------------- */
+/**
+ * Pointer feedback for the sidebar: a hover pill that follows the pointer between
+ * items, and — when the sidebar is collapsed to icons — a name tip beside the item
+ * under the pointer or keyboard focus. The selected-item tab itself is the shared
+ * glide indicator (utils/glide.ts).
+ */
+function useSidebarHints(collapsed: boolean) {
+  const navRef = useRef<HTMLElement>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
+  const hideTip = () => tipRef.current?.removeAttribute('data-show');
+  const showTip = (from: Element | null) => {
+    const tip = tipRef.current;
+    const el = from?.closest<HTMLElement>('[data-tip]');
+    if (!tip || !el || !collapsed || !window.matchMedia('(min-width: 1024px)').matches) return hideTip();
+    const r = el.getBoundingClientRect();
+    const edge = el.closest('.sidebar')?.getBoundingClientRect().right ?? r.right;
+    // Appearing from hidden lands in place; moving between items glides.
+    if (!tip.hasAttribute('data-show')) {
+      tip.setAttribute('data-snap', '');
+      afterPaint(() => tip.removeAttribute('data-snap'));
+    }
+    tip.textContent = el.dataset.tip ?? '';
+    tip.style.setProperty('--tx', `${edge + 10}px`);
+    tip.style.setProperty('--ty', `${r.top + r.height / 2}px`);
+    tip.setAttribute('data-show', '');
+  };
+  const clearHover = () => navRef.current?.removeAttribute('data-hover');
+  useEffect(() => { if (!collapsed) hideTip(); }, [collapsed]);
+  return {
+    navRef,
+    tip: createPortal(<div className="nav-tip" ref={tipRef} aria-hidden />, document.body),
+    handlers: {
+      onPointerOver: (e: React.PointerEvent) => {
+        if (e.pointerType !== 'mouse') return;
+        const t = e.target as Element;
+        const nav = navRef.current;
+        const link = t.closest<HTMLElement>('.nav-link');
+        if (nav && link && nav.contains(link)) {
+          const o = offsetIn(nav, link);
+          if (!nav.hasAttribute('data-hover')) {
+            nav.setAttribute('data-hover-snap', '');
+            afterPaint(() => nav.removeAttribute('data-hover-snap'));
+          }
+          nav.style.setProperty('--hy', `${o.y}px`);
+          nav.style.setProperty('--hh', `${o.h}px`);
+          nav.setAttribute('data-hover', '');
+        } else clearHover();
+        showTip(t);
+      },
+      onPointerLeave: () => { clearHover(); hideTip(); },
+      onFocus: (e: React.FocusEvent) => { if ((e.target as Element).matches(':focus-visible')) showTip(e.target as Element); },
+      onBlur: hideTip,
+      onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Escape') hideTip(); },
+      onClick: hideTip,
+    },
+  };
+}
+
 function Sidebar() {
   const { role, user, prefs, setPrefs, access } = useSession();
   const { mobileNavOpen, setMobileNavOpen } = useUi();
   const items = NAV_ITEMS.filter((n) => access(n.key));
+  const collapsed = prefs.sidebarCollapsed;
+  const { navRef, tip, handlers } = useSidebarHints(collapsed);
+  const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+  const userLabel = `${user?.name} · ${ROLE_BY_ID[role].name}`;
   return (
     <>
       {mobileNavOpen && <div className="nav-scrim" onClick={() => setMobileNavOpen(false)} aria-hidden />}
-      <aside className={`sidebar ${mobileNavOpen ? 'is-open' : ''}`} aria-label="Main navigation">
+      {tip}
+      <aside className={`sidebar ${mobileNavOpen ? 'is-open' : ''}`} aria-label="Main navigation" {...handlers}>
         <div className="sidebar__head">
           <BrandLogo height={26} />
           <span className="sidebar__mark">
@@ -83,14 +148,16 @@ function Sidebar() {
           <button
             type="button"
             className="sidebar-toggle hide-tablet"
-            onClick={() => setPrefs({ sidebarCollapsed: !prefs.sidebarCollapsed })}
-            aria-label={prefs.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            title={prefs.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            onClick={() => setPrefs({ sidebarCollapsed: !collapsed })}
+            aria-label={toggleLabel}
+            title={collapsed ? undefined : toggleLabel}
+            data-tip={toggleLabel}
           >
-            {prefs.sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
           </button>
         </div>
-        <nav className="sidebar__nav">
+        <nav className="sidebar__nav" ref={navRef}>
+          <span className="nav-hover" aria-hidden />
           {NAV_GROUPS.map((g) => {
             const groupItems = items.filter((i) => i.group === g);
             if (!groupItems.length) return null;
@@ -103,7 +170,9 @@ function Sidebar() {
                       key={item.key}
                       to={item.path}
                       className={`nav-link ${item.key === 'academy' || item.key === 'demo' ? 'nav-link--feature' : ''}`}
-                      title={item.label}
+                      title={collapsed ? undefined : item.label}
+                      aria-label={collapsed ? item.label : undefined}
+                      data-tip={item.label}
                       onClick={() => setMobileNavOpen(false)}
                       data-tour={`nav-${item.key}`}
                     >
@@ -118,7 +187,7 @@ function Sidebar() {
           })}
         </nav>
         <div className="sidebar__foot">
-          <div className="sidebar__user" title={`${user?.name} · ${ROLE_BY_ID[role].name}`}>
+          <div className="sidebar__user" title={collapsed ? undefined : userLabel} data-tip={userLabel}>
             <span className="avatar">{user?.initials}</span>
             <span>
               <strong>{user?.name}</strong>
@@ -429,7 +498,7 @@ function TabBar() {
         const Icon = MODULE_ICON[k].icon;
         return (
           <NavLink key={k} to={n.path} onClick={() => setMobileNavOpen(false)} style={{ ['--tile' as string]: MODULE_ICON[k].tile === 'spectrum' ? 'var(--c-accent)' : MODULE_ICON[k].tile } as React.CSSProperties}>
-            <span className="tabbar__ico"><Icon aria-hidden strokeWidth={1.9} /></span>
+            <span className="tabbar__ico" data-glide-part><Icon aria-hidden strokeWidth={1.9} /></span>
             <span>{TAB_LABEL[k] ?? n.short}</span>
           </NavLink>
         );
@@ -469,7 +538,10 @@ export function AppShell() {
       <div className="shell__main">
         <Topbar />
         <main className="shell__content" id="main">
-          <Outlet />
+          {/* Re-keyed per module so moving between modules eases in; in-module changes don't. */}
+          <div className="route-in" key={loc.pathname.split('/')[1]}>
+            <Outlet />
+          </div>
         </main>
       </div>
       <TabBar />

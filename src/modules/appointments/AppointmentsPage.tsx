@@ -1,7 +1,8 @@
 import { PrintLink } from '../../components/ui/PrintLink';
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CalendarPlus, ChevronLeft, ChevronRight, Footprints, Clock4, UsersRound } from 'lucide-react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { emrLaunchPath } from '../../services/integrations/emr';
+import { CalendarPlus, ChevronLeft, ChevronRight, Footprints } from 'lucide-react';
 import { db } from '../../data/db';
 import { useLive } from '../../hooks/useLive';
 import { useLookups } from '../../hooks/useLookups';
@@ -13,13 +14,13 @@ import { IdChip } from '../../components/ui/IdChip';
 import { EmptyState } from '../../components/ui/Misc';
 import { SPECIALIST_IDS } from '../../data/reference';
 import { useConfig } from '../../services/config';
-import { queue, setDoctorDelay, startConsultation, completeAppointment, typeName, dayUnavailable, toMin } from '../../services/scheduling';
+import { queue, startConsultation, completeAppointment, markWaiting, typeName, dayUnavailable, toMin } from '../../services/scheduling';
 import { addDays, dayjs, fmtDate, fmtTime, todayIST } from '../../utils/format';
 import { AppointmentDrawer } from './AppointmentDrawer';
+import { WaitingList } from './WaitingList';
 import { ApptStatus, apptLabel, CheckInDialog, errText, FeeTag } from './shared';
 import type { Appointment } from '../../types/entities';
 
-const waitLabel = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} m`);
 type View = 'day' | 'week' | 'month' | 'list';
 const CHIP_STATUSES: { key: string; label: string; test: (a: Appointment) => boolean }[] = [
   { key: 'all', label: 'All', test: () => true },
@@ -35,6 +36,7 @@ const tone = (s: Appointment['status']) => ({ Scheduled: 'info', Draft: 'info', 
 export function AppointmentsPage() {
   const [params, setParams] = useSearchParams();
   const nav = useNavigate();
+  const loc = useLocation();
   const L = useLookups();
   const { can } = useSession();
   const toast = useToast();
@@ -66,17 +68,18 @@ export function AppointmentsPage() {
   const canClin = canFront || can('clinical.write');
   const name = (a: Appointment) => (a.attendees === 'Couple' ? L.coupleName(a.coupleId) : L.patientName(a.patientId));
 
+  const uhid = (a: Appointment) => L.patients.get(a.patientId)?.uhid ?? '';
   const columns: Column<Appointment>[] = [
-    { key: 'when', header: view === 'day' ? 'Time' : 'Date & time', label: 'When', render: (a) => <span className="mono">{view === 'day' ? fmtTime(a.time) : `${fmtDate(a.date)} · ${fmtTime(a.time)}`}</span>, sortValue: (a) => a.date + a.time },
-    { key: 'pt', header: 'Patient / couple', label: 'Patient', render: (a) => (<div><div className="cell-title">{name(a)} {a.attendees === 'Couple' && <span className="badge" style={{ height: 18 }}>Couple</span>} {a.walkIn && <span className="badge badge--violet" style={{ height: 18 }}>Walk-in</span>}</div><div className="cell-sub mono">{a.id}</div></div>), sortValue: (a) => name(a) },
-    { key: 'type', header: 'Type & doctor', label: 'Type', render: (a) => <div><div>{typeName(a)}</div><div className="cell-sub">{L.userName(a.doctorId)} · {a.durationMin} min</div></div>, sortValue: (a) => typeName(a), csv: (a) => `${typeName(a)} · ${L.userName(a.doctorId)}` },
+    { key: 'when', header: view === 'day' ? 'Time' : 'Date & time', label: 'When', render: (a) => <span className="mono nowrap">{view === 'day' ? fmtTime(a.time) : `${fmtDate(a.date)} · ${fmtTime(a.time)}`}</span>, sortValue: (a) => a.date + a.time },
+    { key: 'pt', header: 'Patient / couple', label: 'Patient', render: (a) => (<div><div className="cell-title">{name(a)} {a.attendees === 'Couple' && <span className="badge" style={{ height: 18 }}>Couple</span>} {a.walkIn && <span className="badge badge--violet" style={{ height: 18 }}>Walk-in</span>}</div><div className="cell-sub mono">{uhid(a)}</div></div>), sortValue: (a) => name(a), csv: (a) => `${name(a)} · ${uhid(a)}` },
+    { key: 'type', header: doctor ? 'Visit' : 'Visit & doctor', label: 'Type', render: (a) => <div><div>{typeName(a)}</div>{!doctor && <div className="cell-sub">{L.userName(a.doctorId)}</div>}</div>, sortValue: (a) => typeName(a), csv: (a) => `${typeName(a)} · ${L.userName(a.doctorId)}` },
     ...(view === 'day' ? [] : [{ key: 'cycle', header: 'Cycle', label: 'Cycle', render: (a) => (a.cycleId ? <IdChip id={a.cycleId} to={`/cycles?cycle=${a.cycleId}`} /> : <span className="subtle">—</span>), csv: (a: Appointment) => a.cycleId ?? '', hideOnMobile: true } satisfies Column<Appointment>]),
-    { key: 'status', header: 'Status', label: 'Status', render: (a) => <ApptStatus a={a} size="sm" />, sortValue: (a) => a.status, csv: (a) => apptLabel(a.status) },
-    { key: 'fee', header: 'Fee', label: 'Fee', render: (a) => <FeeTag a={a} />, sortValue: (a) => a.feeStatus ?? '', csv: (a) => a.feeStatus ?? '' },
+    { key: 'status', header: 'Status · fee', label: 'Status', render: (a) => <div className="cell-stack"><ApptStatus a={a} size="sm" /><FeeTag a={a} /></div>, sortValue: (a) => a.status, csv: (a) => `${apptLabel(a.status)} · ${a.feeStatus ?? ''}` },
     { key: 'act', header: '', label: '', render: (a) => {
       if (a.date !== today) return null;
       if ((a.status === 'Scheduled' || a.status === 'Confirmed') && canFront) return <button type="button" className="btn btn--sm btn--primary" data-tour="btn-arrive" onClick={(e) => { e.stopPropagation(); setCheckin(a); }}>Check in</button>;
-      if ((a.status === 'Waiting' || a.status === 'Arrived') && canClin) return <button type="button" className="btn btn--sm" onClick={(e) => { e.stopPropagation(); void run(() => startConsultation(a.id), 'Consultation started'); }}>Start</button>;
+      if (a.status === 'Arrived' && canClin) return <button type="button" className="btn btn--sm" onClick={(e) => { e.stopPropagation(); void run(() => markWaiting(a.id), 'Waiting for the doctor'); }}>Mark waiting</button>;
+      if (a.status === 'Waiting' && canClin) return <button type="button" className="btn btn--sm" onClick={(e) => { e.stopPropagation(); void run(() => startConsultation(a.id), 'Consultation started').then(() => { if (can('clinical.write')) nav(emrLaunchPath({ screen: 'consultation', patientId: a.patientId, cycleId: a.cycleId ?? undefined, encounterId: a.id, returnTo: loc.pathname + loc.search })); }); }}>{can('clinical.write') ? 'Start in EMR' : 'Call in'}</button>;
       if (a.status === 'In Consultation' && canClin) return <button type="button" className="btn btn--sm" onClick={(e) => { e.stopPropagation(); void run(() => completeAppointment(a.id), 'Completed'); }}>Complete</button>;
       return null;
     } },
@@ -116,37 +119,6 @@ export function AppointmentsPage() {
     </div>
   );
 
-  const queueCard = (
-    <section className="card" data-tour="queue">
-      <div className="card__head"><h2><UsersRound size={16} aria-hidden /> Waiting queue</h2><span className="subtle" style={{ fontSize: 12 }}>today, by doctor</span></div>
-      <div className="card__body queue">
-        {SPECIALIST_IDS.filter((d) => !doctor || d === doctor).map((d) => {
-          const items = (q ?? []).filter((x) => x.doctorId === d);
-          const off = dayUnavailable(d, today);
-          const delay = cfg.delays[d] ?? 0;
-          return (
-            <div key={d} className="queue__doc">
-              <div className="queue__head">
-                <strong>{L.userName(d)}</strong>
-                {off ? <span className="subtle">{off.replace(/^.*? (is|does)/, '$1')}</span> : <span className="subtle">{items.length} waiting{delay ? ` · running ${delay} min late` : ''}</span>}
-                {!off && (can('appointment.manage') || can('clinical.write')) && (
-                  <button type="button" className="btn btn--sm btn--ghost" title="Update the doctor's delay (shown to waiting patients)" onClick={() => void run(() => setDoctorDelay(d, delay >= 45 ? 0 : delay + 15), delay >= 45 ? 'Delay cleared' : `Delay set to ${delay + 15} min`)}><Clock4 aria-hidden /> {delay >= 45 ? 'Clear delay' : '+15 min'}</button>
-                )}
-              </div>
-              {items.length ? (
-                <ol className="queue__list">
-                  {items.map((x) => (
-                    <li key={x.id}><button type="button" onClick={() => set({ appt: x.id })}><span className="queue__n">{x.position}</span><span><strong>{name(x)}</strong><span className="subtle">{typeName(x)} · booked {fmtTime(x.time)}</span></span><span className={`queue__wait ${x.waitingMin + delay > 30 ? 'is-long' : ''}`} title="Waiting time incl. doctor delay">{waitLabel(x.waitingMin + delay)}</span></button></li>
-                  ))}
-                </ol>
-              ) : !off ? <p className="subtle queue__empty">No one waiting.</p> : null}
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
-
   const loadCard = (
     <section className="card">
       <div className="card__head"><h2>Doctor schedule · {fmtDate(date)}</h2></div>
@@ -170,11 +142,15 @@ export function AppointmentsPage() {
   let body;
   if (view === 'day') {
     body = (
-      <div className="grid grid--main-side">
+      <div className="appt-work">
         <DataTable rows={L.ready ? dayRows : undefined} columns={columns} rowKey={(a) => a.id} onRowClick={(a) => set({ appt: a.id })}
-          searchText={(a) => `${a.id} ${a.coupleId} ${name(a)} ${typeName(a)}`} searchPlaceholder="Search this day" exportName={`appointments-${date}`}
+          searchText={(a) => `${a.id} ${a.coupleId} ${name(a)} ${uhid(a)} ${typeName(a)}`} searchPlaceholder="Search this day — name, UHID, appointment ID" exportName={`appointments-${date}`}
           emptyTitle={dayUnavailable(SPECIALIST_IDS[0], date) && date !== today ? 'No clinic on this day' : 'No appointments on this day'} />
-        <div className="stack">{date === today && queueCard}{loadCard}</div>
+        <div className="appt-work__side">
+          {date === today
+            ? <WaitingList appts={all ?? []} doctorFilter={doctor} selected={params.get('wl')} onSelect={(d) => set({ wl: d })} onOpen={(id) => set({ appt: id })} onCheckIn={setCheckin} name={name} />
+            : loadCard}
+        </div>
       </div>
     );
   } else if (view === 'week') {

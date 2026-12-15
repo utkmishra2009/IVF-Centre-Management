@@ -116,13 +116,16 @@
   --t-fast: 120ms;
   --t-med: 220ms;
   --t-slow: 320ms;
+  /* Critically damped spring (response 0.24s, no overshoot) for sliding indicators */
+  --spring: linear(0, 0.118, 0.329, 0.527, 0.682, 0.793, 0.868, 0.917, 0.949, 0.969, 0.981, 0.989, 0.993, 0.996, 0.998, 0.999, 1);
+  --spring-dur: 360ms;
 
   /* Layout */
   --sidebar-w: 252px;
   --sidebar-w-collapsed: 72px;
   --topbar-h: 60px;
   --tabbar-h: 64px;
-  --content-max: 1360px;
+  --content-max: 1720px;
   --z-sticky: 20;
   --z-topbar: 40;
   --z-tabbar: 45;
@@ -140,4 +143,8 @@
     --t-med: 80ms;
     --t-slow: 120ms;
   }
+}
+
+@supports not (transition-timing-function: linear(0, 1)) {
+  :root { --spring: cubic-bezier(0.2, 0.9, 0.25, 1); --spring-dur: 300ms; }
 }
